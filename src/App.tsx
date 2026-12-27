@@ -1,64 +1,102 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import CutProgressDashboard from './CutProgressDashboard';
-import type { DashboardDataLoadResult } from './types';
-import { loadDashboardData } from './utils/runtimeData';
+import {
+  cacheKey,
+  editKey,
+  fetchLog,
+  loadJournal,
+  mergeRows,
+  readJournal,
+  type Journal,
+} from './utils/runtimeData';
+import type { DayEntry } from './types';
+import { iso } from './campaign';
 
-function App() {
-  const [result, setResult] = useState<DashboardDataLoadResult | null>(null);
-
+function initial() {
+  try {
+    return { journal: loadJournal(), error: '' };
+  } catch {
+    return { journal: {}, error: 'Local records unavailable. Editing paused to protect saved data.' };
+  }
+}
+function cached(): DayEntry[] {
+  try {
+    const data = JSON.parse(localStorage.getItem(cacheKey) ?? '[]');
+    return Array.isArray(data) && data.every((d) => d?.isoDate && d.date) ? data : [];
+  } catch {
+    return [];
+  }
+}
+export default function App() {
+  const [remote, setRemote] = useState(cached);
+  const [{ journal, error }, setLocal] = useState(initial);
+  const [status, setStatus] = useState('Checking log…');
+  const [request, refresh] = useState(0);
   useEffect(() => {
-    let cancelled = false;
-
-    loadDashboardData()
-      .then((loaded) => {
-        if (!cancelled) setResult(loaded);
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setResult({
-            dataSource: 'error',
-            errorMessage: err instanceof Error ? err.message : 'Failed to load dashboard data.',
-            data: null,
-            syncMetadata: null,
-          });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    let stopped = false;
+    setStatus('Checking log…');
+    fetchLog(controller.signal)
+      .then((rows) => {
+        if (controller.signal.aborted) return;
+        const merged = mergeRows(rows, {}, cached());
+        setRemote(merged);
+        const latest = mergeRows(rows, {}, []).slice(-1)[0];
+        const label = 'Source through ' + iso(latest);
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify(merged));
+          setStatus(label);
+        } catch {
+          setStatus(label + ' · offline cache unavailable');
         }
-      });
-
+      })
+      .catch(() => {
+        if (!stopped) setStatus('Source unavailable · showing saved records');
+      })
+      .finally(() => clearTimeout(timeout));
     return () => {
-      cancelled = true;
+      stopped = true;
+      controller.abort();
+      clearTimeout(timeout);
+    };
+  }, [request]);
+  useEffect(() => {
+    const reload = () => refresh((n) => n + 1);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === editKey) setLocal(initial());
+    };
+    window.addEventListener('online', reload);
+    window.addEventListener('focus', reload);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('online', reload);
+      window.removeEventListener('focus', reload);
+      window.removeEventListener('storage', onStorage);
     };
   }, []);
-
-  if (!result) {
-    return (
-      <div className="min-h-screen flex items-center justify-center text-slate-300">
-        Loading dashboard data...
-      </div>
-    );
-  }
-
-  if (!result.data || !result.syncMetadata) {
-    return (
-      <div className="min-h-screen flex items-center justify-center px-6">
-        <div className="max-w-xl rounded-xl border border-red-500/40 bg-red-500/10 p-5 text-red-200">
-          <p className="font-semibold">Unable to load dashboard data.</p>
-          <p className="text-sm mt-2 text-red-100/90">{result.errorMessage ?? 'No recovery snapshot is available.'}</p>
-        </div>
-      </div>
-    );
-  }
-
+  const save = useCallback(
+    (next: Journal) => {
+      if (error) throw Error(error);
+      const text = JSON.stringify(next);
+      readJournal(text);
+      if (JSON.stringify(loadJournal()) !== JSON.stringify(journal))
+        throw Error('Records changed in another tab. Reload before editing.');
+      localStorage.setItem(editKey, text);
+      setLocal({ journal: next, error: '' });
+    },
+    [journal, error],
+  );
+  const rawData = useMemo(() => mergeRows(remote, journal), [remote, journal]);
+  const originals = useMemo(() => mergeRows(remote, {}), [remote]);
   return (
-    <div className="min-h-screen">
-      <CutProgressDashboard
-        rawData={result.data}
-        syncMetadata={result.syncMetadata}
-        dataSource={result.dataSource}
-        dataUrl={result.dataUrl}
-        errorMessage={result.errorMessage}
-      />
-    </div>
+    <CutProgressDashboard
+      rawData={rawData}
+      originals={originals}
+      status={error || status}
+      journal={journal}
+      save={save}
+      refresh={() => refresh((n) => n + 1)}
+    />
   );
 }
-
-export default App;

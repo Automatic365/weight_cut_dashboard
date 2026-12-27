@@ -1,25 +1,34 @@
-# Dashboard Sync Runbook
+# Road to 40 updates
 
-## Normal Flow
+## Daily use
 
-1. `Automatic365/daily_nutrition_logs` receives a push to `main` that changes `daily_log.md`.
-2. Its `Trigger Dashboard Rebuild` workflow sends a `repository_dispatch` event to `Automatic365/weight_cut_dashboard`.
-3. `weight_cut_dashboard` runs `Sync Dashboard Data Artifacts`, parses the remote daily log, and publishes `artifacts/data.json` and `artifacts/sync-metadata.json` to the `data` branch.
-4. The dashboard app fetches those artifacts with a cache-busting query parameter, so GitHub raw CDN caching should not hide a freshly published artifact.
+Open **+ Daily log**. Choose the date in Dallas time. Enter only the fields you want to change, or select **Paste a daily handoff**, paste one day, and preview the fields. Check the values before saving. A simple handoff can look like this.
 
-## If Sync Does Not Start Immediately
+```text
+Raw Calories: 2000
+Raw Protein: 170g
+Strength completed: yes
+Muay Thai completed: yes
+App Parse Block
+Weight: 172.5
+Abdomen (navel): 32.0
++2": 31.5
+Below: 32.5
+Sleep: 7h 30m
+```
 
-1. Open the latest `Trigger Dashboard Rebuild` run in `Automatic365/daily_nutrition_logs`.
-2. If it fails with `Bad credentials`, rotate the `DASHBOARD_PAT` repository secret in `daily_nutrition_logs`.
-3. The token must be owned by an account with access to `Automatic365/weight_cut_dashboard` and permission to create repository dispatch events. If a fine-grained token does not work reliably, use a classic PAT with `repo` scope.
-4. Keep the secret name exactly `DASHBOARD_PAT`.
+The importer also recognizes an Unadjusted Totals heading followed by Calories and Protein lines. Adjusted App Parse Block macros are excluded from new campaign scoring. If the handoff only contains adjusted totals, enter actual totals manually. Do not reverse the multipliers. Mark completed training explicitly. The Tuesday, Thursday and Saturday schedule only changes the suggested activity.
 
-## Manual Recovery
+Local changes apply immediately to this browser profile and site origin. They are not sent to GitHub or ChatGPT. Clear an individual numeric field to restore its source value. Under **Manage local records**, reset a date and save to discard that date's local edits. Export before clearing browser data, changing devices or moving from the development URL to production. A backup contains private local edits, including training and notes. Import adds missing dates and preserves existing local dates.
 
-1. Manually run `Sync Dashboard Data Artifacts` in `Automatic365/weight_cut_dashboard` from the Actions tab.
-2. Verify the run succeeds and publishes to the `data` branch.
-3. Check `https://raw.githubusercontent.com/Automatic365/weight_cut_dashboard/data/artifacts/sync-metadata.json?v=<timestamp>` and confirm `lastLogDateIso` matches the newest daily log.
+## Shared history
 
-## Expected Freshness
+The dashboard reads daily_log.md directly from Automatic365/daily_nutrition_logs on load, window focus, reconnection and Refresh. There is no dashboard data branch, dispatch event or rebuild dependency. The app makes no authenticated requests. Only use a browser-readable source with VITE_DAILY_LOG_URL. Never include credentials in this value. The app does not read a private ChatGPT Library automatically.
 
-The target is under 2 minutes from a `daily_log.md` push to updated dashboard artifacts, allowing for normal GitHub Actions queue time.
+The newest source date and latest merged date are separate. A reachable source can be stale. The last successful parsed records are cached locally. A failed refresh leaves them available alongside the bundled archive and local edits. Each source date replaces the cached version for that date. Missing dates are retained for history. Local edits override individual fields. Reloading cannot fetch new entries that were never written to the source.
+
+## Maintenance
+
+Campaign dates, zone, thresholds, goals and XP live in src/campaign.ts. src/config.js holds historical rules and simulator defaults. src/archive contains retired calculations for regression tests only. The CLI snapshot importer and browser share src/logParser.js. Keep private local records out of the bundled snapshot.
+
+Run npm test, npm run typecheck and npm run build before release. GitHub Pages builds from main. Once that build is live, the old upstream Trigger Dashboard Rebuild workflow and its dedicated secret can be retired separately. No source credentials are needed by this repository.

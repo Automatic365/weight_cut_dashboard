@@ -26,6 +26,7 @@ export function compute7DayAvg(cleanedData: DayEntry[]): ChartDayEntry[] {
   return cleanedData.map((row, index, arr) => {
     let sum = 0, count = 0;
     for (let i = Math.max(0, index - 6); i <= index; i++) {
+      if (row.isoDate && arr[i].isoDate && Date.parse(row.isoDate) - Date.parse(arr[i].isoDate!) >= 7 * 86400000) continue;
       if (arr[i].weight) { sum += arr[i].weight!; count++; }
     }
     return {
@@ -44,7 +45,7 @@ export function compute7DayAvg(cleanedData: DayEntry[]): ChartDayEntry[] {
 export function computeProjectionStats(
   rawData: DayEntry[],
   simulatedOneOff: number,
-  simulatedDaily: number
+  simulatedDaily: number, goal = GOAL_WEIGHT
 ): ProjectionStats {
   const validWeights = rawData.map(d => d.weight).filter((w): w is number => w !== null && w !== undefined);
   const startWeight = validWeights[0] || 0;
@@ -52,7 +53,7 @@ export function computeProjectionStats(
   // (sodium spikes after restaurant meals, hydration shifts, etc. can skew the endpoint by 2+ lbs)
   const last7Weights = validWeights.slice(-7);
   const currentWeight = last7Weights.reduce((s, w) => s + w, 0) / last7Weights.length;
-  let lbsRemaining = currentWeight - GOAL_WEIGHT;
+  let lbsRemaining = currentWeight - goal;
 
   // 1. One-Off Event: 3,500 kcal = 1lb
   const oneOffLbsEffect = simulatedOneOff / 3500;
@@ -61,13 +62,14 @@ export function computeProjectionStats(
   // Safety check if user simulates eating their way past the goal entirely
   if (lbsRemaining < 0) lbsRemaining = 0;
 
-  const parseDate = (dateStr: string): Date => {
+  const parseDate = ({date: dateStr, isoDate}: DayEntry): Date => {
+    if (isoDate) return new Date(isoDate + "T00:00:00");
     const [month, day] = dateStr.split('/');
     return new Date(DATA_YEAR, parseInt(month) - 1, parseInt(day));
   };
 
-  const startDate = parseDate(rawData[0].date);
-  const endDate = parseDate(rawData[rawData.length - 1].date);
+  const startDate = parseDate(rawData.find(d=>d.weight!=null) ?? rawData[0]);
+  const endDate = parseDate([...rawData].reverse().find(d=>d.weight!=null) ?? rawData[rawData.length - 1]);
   const daysElapsed = (endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24);
 
   const lbsLost = startWeight - currentWeight;
@@ -95,7 +97,7 @@ export function computeProjectionStats(
   let navelAtGoalDate: string | null = null;
 
   const navelReadings = rawData
-    .map((d, i) => ({ date: parseDate(d.date), val: d.waistNavel, i }))
+    .map((d, i) => ({ date: parseDate(d), val: d.waistNavel, i }))
     .filter((r): r is { date: Date; val: number; i: number } => r.val != null);
 
   if (navelReadings.length >= 2) {

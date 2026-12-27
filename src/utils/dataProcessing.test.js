@@ -123,3 +123,7 @@ describe('computeProjectionStats', () => {
     expect(stats).toMatchSnapshot();
   });
 });
+it('includes recent weights even after a long gap',()=>{
+ const rows=compute7DayAvg([{isoDate:'2027-01-05',weight:180},{isoDate:'2027-02-05',weight:170},{isoDate:'2027-02-06',weight:172}]);
+ expect(rows.map(r=>r.weightAvg)).toEqual([180,170,171]);
+});

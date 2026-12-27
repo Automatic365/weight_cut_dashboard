@@ -5,18 +5,15 @@ import {
 } from 'recharts';
 import { Activity, Ruler, TrendingUp } from 'lucide-react';
 import CustomWeightDot from './CustomWeightDot';
-import CoachAnalysis from './CoachAnalysis';
 import { ADHERENCE_HIGH, ADHERENCE_LOW } from '../config';
 import type { ChartDayEntry } from '../types';
-import type { CoachInsights } from '../utils/insightEngine';
 
 interface ChartsSectionProps {
   chartData: ChartDayEntry[];
-  coachInsights: CoachInsights;
 }
 
 // Primary output charts: Body Weight Trend and Abdomen/Waist Compression.
-const ChartsSection: React.FC<ChartsSectionProps> = ({ chartData, coachInsights }) => {
+const ChartsSection: React.FC<ChartsSectionProps> = ({ chartData }) => {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
@@ -49,11 +46,7 @@ const ChartsSection: React.FC<ChartsSectionProps> = ({ chartData, coachInsights 
           </div>
         </div>
 
-        <CoachAnalysis colorScheme="slate">
-          {coachInsights.weight.map((line, i) => (
-            <li key={i}><span className="text-slate-200">{line}</span></li>
-          ))}
-        </CoachAnalysis>
+
       </div>
 
       {/* Waist Chart */}
@@ -68,22 +61,18 @@ const ChartsSection: React.FC<ChartsSectionProps> = ({ chartData, coachInsights 
               <LineChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#314560" />
                 <XAxis dataKey="date" tick={{ fontSize: 12, fill: '#8ea2bd' }} tickMargin={10} minTickGap={20} />
-                <YAxis domain={[31, 34.5]} tick={{ fontSize: 12, fill: '#8ea2bd' }} />
+                <YAxis domain={['dataMin - 0.5', 'dataMax + 0.5']} tick={{ fontSize: 12, fill: '#8ea2bd' }} />
                 <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #27374f', backgroundColor: '#0f1724', boxShadow: '0 12px 24px rgba(4, 9, 18, 0.35)' }} labelStyle={{ color: '#e5edf8' }} itemStyle={{ color: '#c8d7eb' }} />
                 <Legend verticalAlign="top" height={36} iconType="circle" wrapperStyle={{ fontSize: '12px', color: '#c8d7eb' }} />
                 <Line type="monotone" dataKey="waistNavel" name="Abdomen (Navel)" stroke="#f59e0b" strokeWidth={2.75} dot={{ r: 3, fill: '#f59e0b' }} connectNulls={true} />
                 <Line type="monotone" dataKey="waistPlus2" name="Waist (+2&quot;)" stroke="#5ca6ff" strokeWidth={2.25} dot={{ r: 2.5, fill: '#5ca6ff' }} connectNulls={true} />
-                <Line type="monotone" dataKey="waistMinus2" name="Below Abdomen" stroke="#34d399" strokeWidth={2.25} dot={{ r: 2.5, fill: '#34d399' }} connectNulls={true} />
+                <Line type="monotone" dataKey="waistMinus2" name="Below (−2″)" stroke="#34d399" strokeWidth={2.25} dot={{ r: 2.5, fill: '#34d399' }} connectNulls={true} />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <CoachAnalysis colorScheme="slate" className="mt-4">
-          {coachInsights.waist.map((line, i) => (
-            <li key={i}><span className="text-slate-200">{line}</span></li>
-          ))}
-        </CoachAnalysis>
+
       </div>
       {/* Adherence Trend Chart */}
       <div className="ui-card ui-card-interactive p-6 flex flex-col justify-between lg:col-span-2">
@@ -112,17 +101,7 @@ const ChartsSection: React.FC<ChartsSectionProps> = ({ chartData, coachInsights 
           </div>
         </div>
 
-        <CoachAnalysis colorScheme="green" className="mt-4">
-          <li>
-            <strong className="text-emerald-200 font-semibold">The 90% Standard:</strong> Sustained adherence above 90% is elite-tier execution. Anything in the 85–90% band is solid but leaves room to tighten.
-          </li>
-          <li>
-            <strong className="text-emerald-200 font-semibold">Reading the Trend:</strong> A score declining across multiple consecutive days is more meaningful than a single dip — look for multi-day patterns.
-          </li>
-          <li>
-            <strong className="text-emerald-200 font-semibold">Actionable Takeaway:</strong> When score drops below 85%, identify whether the cause is behavioral (decisions) or situational (schedule). Only situational causes justify deviating from protocol.
-          </li>
-        </CoachAnalysis>
+
       </div>
 
     </div>

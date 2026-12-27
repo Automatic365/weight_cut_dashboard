@@ -1,9 +1,4 @@
-// JS constants for Node scripts (e.g., scripts/sync_logs.js) so CI can run under Node 20
-// without TypeScript loaders.
-export const MISSION_STATEMENT =
-  "Reach 155 lbs by May without sacrificing muscle, metabolic health, or training output. " +
-  "Every logged meal, every sleep entry, every disciplined day is a move in this campaign. " +
-  "The data does not lie — and neither does the mirror.";
+// Archive settings and historical simulator defaults. Active rules live in campaign.ts.
 export const GOAL_WEIGHT = 155;
 export const DATA_YEAR = 2026;
 export const TARGET_RATE_PER_WEEK = 1.0;
@@ -26,6 +21,7 @@ export const ADHERENCE_LOW = 85;
 
 export const CONSISTENCY_MILESTONES = [3, 7, 14, 21, 30];
 
+/** @type {Record<string,string>} */
 export const CONSISTENCY_LADDER_TIERS = {
   '0':  'Rookie Discipline',
   '3':  'Structured Operator',
@@ -45,6 +41,7 @@ export const MYSTERY_INTEL_POOL = [
   { title: 'The Compound Effect', body: 'Forty disciplined days create a 5–6 lb trend. Sixty create a visible physique change. The math does not require heroics — it requires showing up 90% of the time.' },
 ];
 
+/** @type {Record<number,{nutritionLabel:string,isFast:boolean,calorieRange:number[]|null,proteinMin:number|null,proteinMax:number|null,muayThaiTime:string|null,strengthFocus:string}>} */
 export const WEEKLY_SCHEDULE = {
   0: { nutritionLabel: 'Fast',        isFast: true,  calorieRange: null,         proteinMin: null, proteinMax: null, muayThaiTime: null,      strengthFocus: 'Grip / Abs / Calves' },
   1: { nutritionLabel: 'Linear',      isFast: false, calorieRange: [1550, 1650], proteinMin: 190,  proteinMax: null, muayThaiTime: null,      strengthFocus: 'Chest + Triceps' },
@@ -56,10 +53,6 @@ export const WEEKLY_SCHEDULE = {
 };
 
 // Days where the nutrition protocol can vary week-to-week (shown as secondary label in schedule card)
-export const DAY_ALT_LABELS = {
-  3: 'or Fast', // Wednesday: normally PSMF, sometimes a full fast
-};
-
 export const XP = {
   VITALITY_SLEEP: 10,
   VITALITY_POOR_SLEEP: -5,
@@ -70,27 +63,4 @@ export const XP = {
   STRENGTH_WORKOUT: 5,
   RESILIENCE_BOSS_WIN: 50,
   RESILIENCE_BOSS_LOSS: -20,
-};
-
-export const ATTRIBUTE_THEME = {
-  strength: {
-    hex: '#ef4444',
-    iconClass: 'text-red-400',
-    barClass: 'bg-red-500',
-  },
-  vitality: {
-    hex: '#22c55e',
-    iconClass: 'text-emerald-400',
-    barClass: 'bg-emerald-500',
-  },
-  discipline: {
-    hex: '#5ca6ff',
-    iconClass: 'text-ui-primary',
-    barClass: 'bg-ui-primary',
-  },
-  resilience: {
-    hex: '#f0a93e',
-    iconClass: 'text-amber-400',
-    barClass: 'bg-amber-500',
-  },
 };

@@ -13,7 +13,7 @@ export interface Attributes {
 }
 
 export type Tier = 'Tier 1' | 'Tier 2' | 'Tier 3' | 'Linear';
-export type Status = 'Pass' | 'Fail';
+export type Status = 'Pass' | 'Fail' | 'Pending';
 export type ProteinSource = 'app_block' | 'raw_daily_total' | 'protein_hit_assertion' | 'unknown';
 
 export interface ParseVerification {
@@ -49,6 +49,12 @@ export interface DashboardDataLoadResult {
 }
 
 export interface DayEntry {
+  isoDate?: string;
+  adjustedCalories?: number | null;
+  adjustedProtein?: number | null;
+  bossOutcome?: string;
+  activity?: boolean;
+  lift?: boolean;
   date: string;
   weight: number | null;
   waistNavel: number | null;
@@ -64,10 +70,10 @@ export interface DayEntry {
   isBossFight: boolean;
   bossName: string | null;
   upcomingBossName: string | null;
-  shield: number;
-  streak: number;
+  shield?: number;
+  streak?: number;
   adherenceScore: number | null;
-  attributes: Attributes;
+  attributes?: Attributes;
   parseVerification?: ParseVerification;
 }
 

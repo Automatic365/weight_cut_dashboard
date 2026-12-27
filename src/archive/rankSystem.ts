@@ -53,6 +53,7 @@ export function computeRankXP(days: ChartDayEntry[]): number {
     if (i > 0) {
       const prev = days[i - 1].attributes;
       const curr = day.attributes;
+      if (!prev || !curr) continue;
       for (const attr of ['vitality', 'discipline', 'strength', 'resilience'] as const) {
         if (curr[attr].level > prev[attr].level) rxp += RANK_XP_VALUES.ATTRIBUTE_LEVEL_UP;
       }

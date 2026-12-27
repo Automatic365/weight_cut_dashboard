@@ -26,7 +26,7 @@ export interface DataIntegrityReport {
 function isFastDay(day: ChartDayEntry): boolean {
   if (day.isFast === true) return true;
   if (day.parseVerification?.isFastDay === true) return true;
-  if (WEEKLY_SCHEDULE[getDow(day.date)]?.isFast) return true;
+  if ((!day.isoDate || day.isoDate.startsWith(String(DATA_YEAR))) && WEEKLY_SCHEDULE[getDow(day.date)]?.isFast) return true;
   if (day.tier === 'Tier 3' && day.calories === 0) return true;
   return false;
 }
@@ -50,7 +50,7 @@ export function computeDataIntegrityReport(days: ChartDayEntry[]): DataIntegrity
     warnings.push({
       id: 'missing_protein',
       severity: 'info',
-      message: `${missingProtein} day${missingProtein > 1 ? 's' : ''} with unknown protein on non-fast days — Strength XP and compliance rate may be understated.`,
+      message: `${missingProtein} day${missingProtein > 1 ? 's' : ''} with unknown protein on non-fast days — protein compliance may be incomplete.`,
     });
   }
 
@@ -64,12 +64,12 @@ export function computeDataIntegrityReport(days: ChartDayEntry[]): DataIntegrity
 
   // Dates where sleep data is permanently unavailable (not a logging gap)
   const SLEEP_UNAVAILABLE = new Set(['02/01']);
-  const missingSleep = days.filter(d => d.sleep == null && !SLEEP_UNAVAILABLE.has(d.date)).length;
+  const missingSleep = days.filter(d => d.sleep == null && (d.isoDate && !d.isoDate.startsWith(String(DATA_YEAR)) || !SLEEP_UNAVAILABLE.has(d.date))).length;
   if (missingSleep > 0) {
     warnings.push({
       id: 'missing_sleep',
       severity: 'info',
-      message: `${missingSleep} day${missingSleep > 1 ? 's' : ''} with no sleep logged — Vitality XP and sleep correlation stats are incomplete.`,
+      message: `${missingSleep} day${missingSleep > 1 ? 's' : ''} with no sleep logged — Recovery XP and sleep correlation stats are incomplete.`,
     });
   }
 

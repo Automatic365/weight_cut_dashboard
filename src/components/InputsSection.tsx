@@ -1,45 +1,47 @@
+import { plan,iso } from '../campaign';
 import React, { useMemo } from 'react';
 import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid,
   Tooltip, ReferenceLine, ResponsiveContainer
 } from 'recharts';
 import { Utensils, Moon, Dumbbell } from 'lucide-react';
-import CoachAnalysis from './CoachAnalysis';
 import {
   LINEAR_TARGET_CALORIES, TIER2_TARGET_CALORIES,
   SLEEP_GOAL, SLEEP_FRICTION_DISPLAY, PROTEIN_FLOOR,
 } from '../config';
 import type { ChartDayEntry } from '../types';
-import type { CoachInsights } from '../utils/insightEngine';
 import { computeProteinComplianceStats } from '../utils/proteinCompliance';
 
 interface InputsSectionProps {
-  chartData: ChartDayEntry[];
-  coachInsights: CoachInsights;
+  chartData: ChartDayEntry[]; archive: boolean;
 }
 
 // Secondary input charts: Caloric Intake, Sleep & Recovery Friction, and Protein Compliance.
-const InputsSection: React.FC<InputsSectionProps> = ({ chartData, coachInsights }) => {
+const InputsSection: React.FC<InputsSectionProps> = ({ chartData, archive }) => {
+  const proteinTarget = archive ? PROTEIN_FLOOR : plan.protein;
+  const calories = archive ? LINEAR_TARGET_CALORIES : plan.calories;
   // Sleep → next-day pass rate correlation
   const sleepCorrelation = useMemo(() => {
     let lowSleepNextDayPass = 0, lowSleepCount = 0;
-    let totalPass = 0;
+    let totalPass = 0, rated=0;
     for (let i = 0; i < chartData.length; i++) {
+      if(chartData[i].status==='Pending')continue;
+      rated++;
       if (chartData[i].status === 'Pass') totalPass++;
-      if (i > 0 && chartData[i - 1].sleep != null && chartData[i - 1].sleep! < SLEEP_FRICTION_DISPLAY) {
+      if (i > 0 && Date.parse(iso(chartData[i]))-Date.parse(iso(chartData[i-1]))===86400000 && chartData[i - 1].sleep != null && chartData[i - 1].sleep! < SLEEP_FRICTION_DISPLAY) {
         lowSleepCount++;
         if (chartData[i].status === 'Pass') lowSleepNextDayPass++;
       }
     }
-    const overallRate = Math.round((totalPass / chartData.length) * 100);
+    const overallRate = Math.round((totalPass / Math.max(1,rated)) * 100);
     const lowSleepRate = lowSleepCount > 0 ? Math.round((lowSleepNextDayPass / lowSleepCount) * 100) : null;
     return { overallRate, lowSleepRate, lowSleepCount };
   }, [chartData]);
 
   // Protein compliance stats
   const proteinStats = useMemo(
-    () => computeProteinComplianceStats(chartData, PROTEIN_FLOOR),
-    [chartData]
+    () => computeProteinComplianceStats(chartData, proteinTarget),
+    [chartData, proteinTarget]
   );
 
   return (
@@ -52,27 +54,23 @@ const InputsSection: React.FC<InputsSectionProps> = ({ chartData, coachInsights 
             <Utensils className="text-ui-accent" size={20} />
             Caloric Intake vs. Target
           </h2>
-          <p className="text-xs text-ui-muted mb-4">Values at 0 reflect Tier 3 Fasting days.</p>
+          <p className="text-xs text-ui-muted mb-4">Zero may indicate a missing entry or a fast.</p>
           <div className="ui-chart-wrap h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+              <BarChart data={archive?chartData:chartData.map(row=>({...row,calories:row.calories||null}))} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#314560" />
                 <XAxis dataKey="date" tick={{ fontSize: 12, fill: '#8ea2bd' }} tickMargin={10} minTickGap={20} />
                 <YAxis domain={[0, 3200]} tick={{ fontSize: 12, fill: '#8ea2bd' }} />
                 <Tooltip cursor={{ fill: 'rgba(92,166,255,0.12)' }} contentStyle={{ borderRadius: '12px', border: '1px solid #27374f', backgroundColor: '#0f1724', boxShadow: '0 12px 24px rgba(4, 9, 18, 0.35)' }} labelStyle={{ color: '#e5edf8' }} itemStyle={{ color: '#c8d7eb' }} />
-                <ReferenceLine y={LINEAR_TARGET_CALORIES} stroke="#22c55e" strokeDasharray="4 4" label={{ position: 'top', value: `Linear Target (${LINEAR_TARGET_CALORIES})`, fill: '#16a34a', fontSize: 11 }} />
-                <ReferenceLine y={TIER2_TARGET_CALORIES} stroke="#94a3b8" strokeDasharray="3 3" label={{ position: 'top', value: 'Tier 2 Target', fill: '#94a3b8', fontSize: 11 }} />
+                <ReferenceLine y={calories} stroke="#22c55e" strokeDasharray="4 4" label={{ position: 'top', value: `Target (${calories})`, fill: '#16a34a', fontSize: 11 }} />
+                {archive && <ReferenceLine y={TIER2_TARGET_CALORIES} stroke="#94a3b8" strokeDasharray="3 3" label={{ position: 'top', value: 'Tier 2 Target', fill: '#94a3b8', fontSize: 11 }} />}
                 <Bar dataKey="calories" name="Calories" fill="#3b82f6" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <CoachAnalysis colorScheme="orange" className="mt-4">
-          {coachInsights.calories.map((line, i) => (
-            <li key={i}><span className="text-amber-100">{line}</span></li>
-          ))}
-        </CoachAnalysis>
+
       </div>
 
       {/* Sleep / Recovery Chart */}
@@ -104,7 +102,7 @@ const InputsSection: React.FC<InputsSectionProps> = ({ chartData, coachInsights 
                 <XAxis dataKey="date" tick={{ fontSize: 12, fill: '#8ea2bd' }} tickMargin={10} minTickGap={20} />
                 <YAxis domain={[4, 9]} tick={{ fontSize: 12, fill: '#8ea2bd' }} />
                 <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #27374f', backgroundColor: '#0f1724', boxShadow: '0 12px 24px rgba(4, 9, 18, 0.35)' }} labelStyle={{ color: '#e5edf8' }} itemStyle={{ color: '#c8d7eb' }} />
-                <ReferenceLine y={SLEEP_GOAL} stroke="#22c55e" strokeDasharray="4 4" label={{ position: 'insideTopLeft', value: '7hr Goal', fill: '#16a34a', fontSize: 11 }} />
+                <ReferenceLine y={archive?SLEEP_GOAL:plan.sleep} stroke="#22c55e" strokeDasharray="4 4" label={{ position: 'insideTopLeft', value: (archive?SLEEP_GOAL:plan.sleep)+'hr Goal', fill: '#16a34a', fontSize: 11 }} />
                 <ReferenceLine y={SLEEP_FRICTION_DISPLAY} stroke="#ef4444" strokeDasharray="3 3" label={{ position: 'insideBottomLeft', value: 'Friction Threshold', fill: '#ef4444', fontSize: 11 }} />
                 <Line type="monotone" dataKey="sleep" name="Sleep (Hrs)" stroke="#6366f1" strokeWidth={3} dot={{ r: 4, fill: '#6366f1' }} activeDot={{ r: 6 }} connectNulls={true} />
               </LineChart>
@@ -112,11 +110,7 @@ const InputsSection: React.FC<InputsSectionProps> = ({ chartData, coachInsights 
           </div>
         </div>
 
-        <CoachAnalysis colorScheme="indigo" className="mt-4">
-          {coachInsights.sleep.map((line, i) => (
-            <li key={i}><span className="text-sky-100">{line}</span></li>
-          ))}
-        </CoachAnalysis>
+
       </div>
 
       {/* Protein Compliance Chart */}
@@ -140,7 +134,7 @@ const InputsSection: React.FC<InputsSectionProps> = ({ chartData, coachInsights 
             )}
           </div>
           <p className="text-xs text-ui-muted mb-4">
-            Daily protein intake vs {PROTEIN_FLOOR}g floor. Hitting this target is required for Strength XP and muscle preservation during the cut.
+            Daily protein intake vs {proteinTarget}g floor.
           </p>
           <div className="ui-chart-wrap h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -155,10 +149,10 @@ const InputsSection: React.FC<InputsSectionProps> = ({ chartData, coachInsights 
                   itemStyle={{ color: '#c8d7eb' }}
                 />
                 <ReferenceLine
-                  y={PROTEIN_FLOOR}
+                  y={proteinTarget}
                   stroke="#ef4444"
                   strokeDasharray="4 4"
-                  label={{ position: 'top', value: `${PROTEIN_FLOOR}g Floor`, fill: '#ef4444', fontSize: 11 }}
+                  label={{ position: 'top', value: `${proteinTarget}g Floor`, fill: '#ef4444', fontSize: 11 }}
                 />
                 <Bar dataKey="protein" name="Protein (g)" fill="#ef4444" radius={[4, 4, 0, 0]} opacity={0.85} />
               </BarChart>
@@ -166,11 +160,7 @@ const InputsSection: React.FC<InputsSectionProps> = ({ chartData, coachInsights 
           </div>
         </div>
 
-        <CoachAnalysis colorScheme="orange" className="mt-4">
-          {coachInsights.protein.map((line, i) => (
-            <li key={i}><span className="text-amber-100">{line}</span></li>
-          ))}
-        </CoachAnalysis>
+
       </div>
 
     </div>

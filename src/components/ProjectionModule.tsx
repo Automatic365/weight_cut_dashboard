@@ -4,6 +4,7 @@ import { GOAL_WEIGHT } from '../config';
 import type { ProjectionStats } from '../types';
 
 interface ProjectionModuleProps {
+  goal?:number;
   projectionStats: ProjectionStats;
   simulatedOneOff: number;
   setSimulatedOneOff: React.Dispatch<React.SetStateAction<number>>;
@@ -13,7 +14,7 @@ interface ProjectionModuleProps {
 
 // Goal Projection section: distance-to-goal display, interactive simulation sliders, and target rate card.
 const ProjectionModule: React.FC<ProjectionModuleProps> = ({
-  projectionStats,
+  goal=GOAL_WEIGHT,projectionStats,
   simulatedOneOff, setSimulatedOneOff,
   simulatedDaily, setSimulatedDaily,
 }) => {
@@ -23,7 +24,7 @@ const ProjectionModule: React.FC<ProjectionModuleProps> = ({
         <div className="ui-kicker text-ui-primary/80 mb-2">Projection Console</div>
         <div className="flex items-center gap-2 mb-5">
           <Target size={22} className="text-ui-primary" />
-          <h2 className="text-xl font-display font-semibold tracking-wide">{GOAL_WEIGHT} lbs Goal Projection</h2>
+          <h2 className="text-xl font-display font-semibold tracking-wide">{goal} lbs Goal Projection</h2>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Distance to Goal */}
@@ -139,8 +140,7 @@ const ProjectionModule: React.FC<ProjectionModuleProps> = ({
         <div className="flex gap-2">
           <Lightbulb size={16} className="text-ui-accent shrink-0 mt-0.5" />
           <div className="text-xs text-ui-muted space-y-1">
-            <p><strong className="text-ui-text">The Arithmetic:</strong> At {projectionStats.historicalRate} lbs/week, you are inside a sustainable fat-loss range.</p>
-            <p><strong className="text-ui-text">Actionable Takeaway:</strong> Keep the linear process steady; consistency gets you to {GOAL_WEIGHT} without metabolic whiplash.</p>
+            <p>This scenario extends the selected trend. Flat or rising weights use a minimum loss rate for simulation only.</p>
           </div>
         </div>
       </div>
