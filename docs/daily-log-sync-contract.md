@@ -1,56 +1,34 @@
-# Daily Log Sync Contract
+# Road to 40 data contract v2.2
 
-The sync parser is intentionally strict. Each logged day should have one exact day header and one canonical App Parse Block.
+The log day changes at 04:00 America/Chicago, including daylight saving changes. Use an explicit YYYY-MM-DD log date and an ISO timestamp with offset for every event. Dates before the campaign are retained separately from campaign scoring.
 
-## Required Day Header
+## ChatGPT handoff
 
-Use this exact shape:
+Use actual cumulative daily totals. Never apply a protocol multiplier. Use one date per paste. Example with synthetic data
 
-```md
-## 2026-04-29 - Wednesday
-```
-
-The parser only imports sections whose header starts with `## YYYY-MM-DD`.
-
-## Required App Parse Block
-
-Put this near the end of the day section:
-
-```md
+```text
+## 2027-01-05
 ### App Parse Block
-Status: Pass
-Weight: 160.0
-Abdomen (navel): 31.50
-+2": 30.80
-Below: 31.90
-Sleep: 7h 05m
-Calories: 1650
-Protein: 195g
-Fast: false
-Daily Adherence Score: 95
-Boss Mode: none
-Boss Name: null
-Boss Outcome: none
+Raw Calories: 1150
+Raw Protein: 95g
 ```
 
-For full fast days:
+Approximate and unlabeled intake requires confirmation. Ranges, unsupported fields, duplicate conflicting values and invalid dates need correction. Only an explicit close grades nutrition. Coverage counts eligible past calendar dates. Missing and still-open dates remain distinct.
 
-```md
-### App Parse Block
-Status: Pass
-Calories: 0
-Protein: 0g
-Fast: true
-Daily Adherence Score: 100
-Boss Mode: none
-Boss Name: null
-Boss Outcome: none
+For a prefilled link, append this fragment to the dashboard root. Generate a unique ID for each new update and reuse the same ID for retries. An explicit user save is mandatory. The fragment contains personal data. Keep the link private.
+
+```text
+#log=1&date=2027-01-05&id=example-20270105-1&kcal=1150&protein=95&state=open
 ```
 
-## Rules
+## Private ledger
 
-- Use exactly one current-day App Parse Block when possible.
-- If correcting a day, use `### Corrected App Parse Block`; it supersedes earlier blocks.
-- Do not put tomorrow's tier, calories, or protein inside the App Parse Block.
-- `Fast: true` is the source of truth for fasting classification.
-- Eating days should never have `Protein: 0g`.
+One UTF-8 JSON object per row in Events column A, no header. Write literal strings, never formulas. No API keys in links or source. Use the app-created private spreadsheet Road40 Ledger v2. Verify ownership and sharing before any write. A signed-in ChatGPT Sheets tool can use appendCells with stringValue. Read back the matching ID and content after each append. If direct access fails, return a review link. Never claim a successful sync without the readback.
+
+```json
+{"id":"example-20270105-1","type":"total","source":"chatgpt","date":"2027-01-05","at":"2027-01-05T16:00:00-06:00","confirmed":true,"kcal":1150,"protein":95}
+```
+
+Every event carries id, date, at, source, type and a confirmation flag. Send only confirmed rows from outside the app. The latest total is cumulative. A close event records completion. For corrections append an event with a new ID and replaces set to the corrected ID. A void tombstones a previous ID. An unconfirmed correction cannot hide a confirmed event. Concurrent corrections sort by instant, ID, then canonical JSON. Retain both records and flag conflicts. Duplicate content with reordered object keys is identical.
+
+Other types include weight in lb, sleep in hours, above, waist and below in inches, session with kind lift or muaythai, schedule with days, plan with snack and dinner, call with choice, notes with text, unwell and resume. The v1.1 harness key waist refers to Abdomen (navel). Above means Waist (+2″). Below means Below (−2″). Never combine these series.

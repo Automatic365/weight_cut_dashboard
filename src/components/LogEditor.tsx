@@ -1,4 +1,4 @@
-import {MergeReview} from './DriveSync';
+import MergeReview from './MergeReview';
 import { useState, useRef, useEffect } from 'react';
 import type { DayEntry } from '../types';
 import { confirmedTotals } from '../logParser.js';

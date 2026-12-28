@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { applyWaistSwapFix, compute7DayAvg, computeProjectionStats } from './dataProcessing';
-import rawData from '../data.json';
+const rawData = Array.from({length: 24}, (_,i)=>({date:'02/'+String(i+1).padStart(2,'0'),weight:184-i/5}));
 
 // ─── applyWaistSwapFix ────────────────────────────────────────────────────────
 
@@ -118,7 +118,7 @@ describe('computeProjectionStats', () => {
     expect(stats).toHaveProperty('dateTarget');
   });
 
-  it('regression: matches snapshot against real data.json', () => {
+  it('regression: matches snapshot against synthetic weights', () => {
     const stats = computeProjectionStats(rawData, 0, 0);
     expect(stats).toMatchSnapshot();
   });

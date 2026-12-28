@@ -1,4 +1,4 @@
-import { deadlines, midnight, plan, remaining } from '../campaign';
+import { deadlines, midnight, plan, remaining, todayInDallas } from '../campaign';
 import { Flag } from 'lucide-react';
 
 const start = midnight(plan.start);
@@ -30,8 +30,14 @@ export default function Countdowns({ now }: { now: number }) {
               <div role="timer" className="digits">
                 {remaining(m.end, now).map((n, i) => (
                   <div key={i}>
-                    <b>{n}</b>
-                    <small>{['Days', 'Hours', 'Min', 'Sec'][i]}</small>
+                    <b>
+                      {i === 0
+                        ? Math.round(
+                            (Date.parse(m.date) - Date.parse(todayInDallas(now))) / 86400000,
+                          )
+                        : n}
+                    </b>
+                    <small>{['Dates left', 'Hours', 'Min', 'Sec'][i]}</small>
                   </div>
                 ))}
               </div>
@@ -39,7 +45,9 @@ export default function Countdowns({ now }: { now: number }) {
             <progress aria-label={m.name + ' elapsed time'} max={100} value={elapsed} />
             {active && (
               <small>
-                {now < start ? 'Campaign begins Jan 5' : elapsed.toFixed(1) + '% of campaign time used'}{' '}
+                {now < start
+                  ? 'Campaign begins Jan 5'
+                  : elapsed.toFixed(1) + '% of campaign time used'}{' '}
                 · Central time
               </small>
             )}

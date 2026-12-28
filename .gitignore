@@ -1,1 +1,8 @@
 node_modules
+
+/dist/
+/src/data.json
+/src/data-overrides.json
+/src/sync-metadata.json
+.env*.local
+*.private.json
