@@ -271,7 +271,9 @@ export default function Dashboard() {
     ]);
   }
   useEffect(() => {
-    const id = setInterval(() => tick(time()), 15000);
+    const onResume = () => tick(time());
+    window.addEventListener('roadResume', onResume);
+    const id = setInterval(onResume, 15000);
     const refresh = () => {
       try {
         replace(read());
@@ -288,6 +290,7 @@ export default function Dashboard() {
     window.addEventListener('storage', refresh);
     window.addEventListener('hashchange', link);
     return () => {
+      window.removeEventListener('roadResume', onResume);
       clearInterval(id);
       window.removeEventListener('storage', refresh);
       window.removeEventListener('hashchange', link);

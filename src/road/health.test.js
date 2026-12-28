@@ -49,3 +49,25 @@ it('asks what was logged and excludes prelogged meals without marking them eaten
   expect(ask(1800,['dinner'])).toBe('R_HUNGRY_FITS');
   expect(ask(1800,[])).toBe('R_HUNGRY_OVER');
 });
+
+it('preview never writes automatically and revisiting an imported day does not duplicate it', () => {
+  const initial = reconcileHealth([], [meal], date, false);
+  expect(initial.apply).toEqual([]);
+  expect(initial.review).toHaveLength(2);
+  const first = reconcileHealth([], [meal], date, true);
+  expect(first.apply).toHaveLength(2);
+  const repeated = reconcileHealth(first.apply, [meal], date, true);
+  expect([...repeated.apply, ...repeated.review]).toEqual([]);
+});
+it('a corrected total can fall, but an empty read preserves the last known intake', () => {
+  const reduced = reconcileHealth(batch, [{date,count:1,kcal:162,protein:6}], date, true);
+  expect(reduced.apply).toMatchObject([{kcal:162, protein:6, replaces:batch[0].id}]);
+  const empty = reconcileHealth(batch, [{date,count:0}], date, true);
+  expect(empty.apply).toEqual([]);
+  expect(empty.notes.join()).toContain('Saved totals kept');
+});
+it('declines outdated responses after rollover and leaves closed days quiet', () => {
+  expect(()=>reconcileHealth(batch,[meal],'2027-01-06',true)).toThrow(/date changed/);
+  const closed = [...batch, ...changes(batch,date,{closed:true})];
+  expect(reconcileHealth(closed,[{date,count:0}],date,true)).toEqual({apply:[],review:[],notes:[]});
+});
