@@ -16,8 +16,8 @@ export const plan = {
   level: 200,
   milestones: [
     { name: 'Great Wolf Lodge', date: '2027-03-01', type: 'Checkpoint · Tentative' },
-    { name: 'Megan’s 40th', date: '2027-04-18', type: 'Primary objective' },
-    { name: 'Jason’s 40th', date: '2027-06-22', type: 'Final objective' },
+    { name: 'April getaway', date: '2027-04-18', type: 'Primary objective' },
+    { name: '40th birthday', date: '2027-06-22', type: 'Final objective' },
   ],
 };
 export const finish = plan.milestones[plan.milestones.length - 1].date;

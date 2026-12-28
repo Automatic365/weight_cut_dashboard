@@ -1,3 +1,4 @@
+import { ingest } from './road/ingest.mjs';
 import {
   MAX_SHIELD, SHIELD_OVEREAT_THRESHOLD, SHIELD_DAMAGE_DENOMINATOR,
   SLEEP_GOAL, SLEEP_POOR_PENALTY_THRESHOLD, ADHERENCE_HIGH, ADHERENCE_LOW,
@@ -106,15 +107,8 @@ function parseCalorieValue(text, re) {
 
 // Only explicit daily totals qualify for scoring. Ignore ranges, estimates and adjusted sections.
 export function confirmedTotals(text) {
-  const clean = text.replace(/\*\*/g, '').replace(/\r/g, '');
-  const parts = clean.split(/^(?:#+\s*)?(?:Unadjusted Totals?|Raw (?:Daily )?Totals?|Raw Intake|Reported Intake|Daily Intake \(RAW\)|Calories & Protein \(Raw\)|Confirmed Totals?|Logged Intake|Daily Intake Totals?)\s*:?\s*$/im);
-  const section = parts.length > 1 ? parts.at(-1).split(/^(?:#+|Adjusted|App Parse Block|Protocol|Tomorrow)/im)[0].slice(0,340) : '';
-  const read = (label, units) => {
-    const pattern = new RegExp('^(?:[-*] *)?'+label+':[ \\t]*([0-9][0-9,]*(?:\\.\\d+)?)[ \\t]*(?:'+units+')?[ \\t]*$','im');
-    const value = clean.match(new RegExp(pattern.source.replace(label,'(?:Raw|Confirmed) '+label),'im')) ?? section.match(pattern);
-    return value ? Number(value[1].replace(/,/g,'')) : null;
-  };
-  return {confirmedCalories:read('Calories','kcal|calories'),confirmedProtein:read('Protein','g|grams')};
+  const { accepted, needsConfirmation, rejected } = ingest(text,{today:'9999-12-31'});
+  return {confirmedCalories:accepted.kcal??null, confirmedProtein:accepted.protein??null,needsConfirmation,rejected};
 }
 
 function extractUnadjustedTotalsWindow(dayText) {
@@ -754,7 +748,7 @@ function extractRawFields(dayText, context = {}) {
     date,
     isoDate: entryDateIso,
     ...(Number(year) > DATA_YEAR ? {
-      ...confirmedTotals(bodyText),
+      ...confirmedTotals(dayText),
       adjustedCalories: appBlock ? parseCalorieValue(appBlock,/^Calories:\s*([0-9,]+)/im) : null,
       adjustedProtein: appBlock ? parseProteinValue(appBlock,/^Protein:\s*([0-9]+)/im) : null,
 

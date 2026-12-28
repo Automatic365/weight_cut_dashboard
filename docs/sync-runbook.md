@@ -1,40 +1,20 @@
-# Road to 40 updates
+# V2.2 review and release checks
 
-## Daily use
+Baseline f56ae252. Local edits from the previous V2.1 journal and conflict work have been preserved. Keep development changes off main until reviewed. Build from source. Never stage generated dist files, personal records, backups, environment files or node_modules.
 
-Open **+ Daily log**. Choose the date in Dallas time. Enter only the fields you want to change, or select **Paste a daily handoff**, paste one day, and preview the fields. Check the values before saving. A simple handoff can look like this.
+Run npm run typecheck, npm test, npm run test:road and npm run build. The Road tests are the synthetic v1.1 fixtures and runner supplied by Claude, with both adapters connected. The 32 mutation checks apply to the original reference package only. No claim of independent production mutation coverage.
 
-```text
-Raw Calories: 2000
-Raw Protein: 170g
-Strength completed: yes
-Muay Thai completed: yes
-App Parse Block
-Weight: 172.5
-Abdomen (navel): 32.0
-+2": 31.5
-Below: 32.5
-Sleep: 7h 30m
-```
+## Review requests for Claude
 
-The importer also recognizes an Unadjusted Totals heading followed by Calories and Protein lines. Adjusted App Parse Block macros are excluded from new campaign scoring. If the handoff only contains adjusted totals, enter actual totals manually. Do not reverse the multipliers. Mark completed training explicitly. The Tuesday, Thursday and Saturday schedule only changes the suggested activity.
+- Challenge concurrent edits with equivalent UTC and Central timestamps. Check the ID tiebreaker and reordered JSON keys.
+- Verify lunch leaves coverage unchanged. Partial days stay open. Confirm the 4 AM boundary and the three distinct measurement locations.
+- The sustained-loss signal remains available for scenario comparison. The daily view suppresses this noisy warning. Sudden-loss and low-intake alerts remain. Missing intake never warrants claiming dinner fits.
+- Check planned rest and unplanned training, return flow, and offline duplicate imports. Review the latest local source rather than the old remote main.
 
-Local changes apply immediately to this browser profile and site origin. They are not sent to GitHub or ChatGPT. Clear an individual numeric field to restore its source value. Under **Manage local records**, reset a date and save to discard that date's local edits. Export before clearing browser data, changing devices or moving from the development URL to production. A backup contains private local edits, including training and notes. Import merges independent fields and asks you to resolve differences.
+## Sheets pilot
 
-## Shared history
-
-The dashboard reads daily_log.md directly from Automatic365/daily_nutrition_logs on load, window focus, reconnection and Refresh. There is no dashboard data branch, dispatch event or rebuild dependency. The app makes no authenticated requests. Only use a browser-readable source with VITE_DAILY_LOG_URL. Never include credentials in this value. The app does not read a private ChatGPT Library automatically.
-
-The newest source date and latest merged date are separate. A reachable source can be stale. The last successful parsed records are cached locally. A failed refresh leaves them available alongside the bundled archive and local edits. Each source date replaces the cached version for that date. Missing dates are retained for history. Local edits override individual fields. Reloading cannot fetch new entries that were never written to the source.
-
-## Maintenance
-
-Campaign dates, zone, thresholds, goals and XP live in src/campaign.ts. src/config.js holds historical rules and simulator defaults. src/archive contains retired calculations for regression tests only. The CLI snapshot importer and browser share src/logParser.js. Keep private local records out of the bundled snapshot.
-
-Run npm test, npm run typecheck and npm run build before release. GitHub Pages builds from main. Once that build is live, the old upstream Trigger Dashboard Rebuild workflow and its dedicated secret can be retired separately. No source credentials are needed by this repository.
-
-## Google Drive app data
-
-Sign in with the same Google test account on each device. This uploads the local journal, including notes. Only edits are synced. The historical source feed remains separate. The public OAuth client ID is for https://automatic365.github.io. Access tokens stay in memory. Reconnect after reload or expiry. This browser stays bound to the first Drive account.
-
-Each changed journal creates a private snapshot in appDataFolder. Old versions include previous values of reset fields. Independent edits merge automatically and conflicting values require review. Sync checks on save, focus, reconnection and every 90 seconds while connected. Disconnect stops this session and keeps existing files. Export local records before changing site origins or clearing browser data.
+1. Sign into the tracker from Intel. Choose Create if missing once on the first device. On the second device choose Sync existing ledger using the same account. Keep the Sheet private. App access uses drive.file. No refresh tokens are persisted.
+2. Check one synthetic write on each device, disjoint offline edits, two conflicting corrections, an interrupted append, a repeated link, sign-in expiry and the in-app browser. Check local saves before reconnecting. A new session requires reconnection.
+3. Verify ten distinct ChatGPT IDs and values against actual rows. Require at least nine correct and an explicit error for every other ID. No silent failures. Keep the link fallback until that passes. Do not mix test rows with real totals.
+4. Back up V2.1 locally before importing. Import is opt-in and skips dates already present. It leaves remote app data untouched. The app does not automatically migrate historical public data.
+5. Verify the public deployment has no health snapshots, raw log URLs or personal names. Separate approval is needed for deployment and historical cleanup. Existing branch history, old artifacts and cached copies may retain records even after redeployment.

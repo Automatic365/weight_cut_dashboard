@@ -1,5 +1,5 @@
 import { it, expect, vi, afterEach } from 'vitest';
-import { parseSource, readJournal, mergeRows, fetchLog, source } from './runtimeData';
+import { parseSource, readJournal, mergeRows } from './runtimeData';
 import { summary } from '../campaign';
 const date = '2027-01-05';
 const block =
@@ -9,12 +9,8 @@ const raw = block.replace(
   'Unadjusted Totals\nCalories: 2000\nProtein: 170g\nStrength completed: yes\nApp Parse Block',
 );
 afterEach(() => vi.unstubAllGlobals());
-it('reads the original markdown in one request without credentials', async () => {
-  const fetch = vi.fn().mockResolvedValue(new Response(raw));
-  vi.stubGlobal('fetch', fetch);
-  const rows = await fetchLog(new AbortController().signal);
-  expect(fetch).toHaveBeenCalledTimes(1);
-  expect(fetch).toHaveBeenCalledWith(source, expect.objectContaining({ credentials: 'omit' }));
+it('parses private markdown without a network request', () => {
+  const rows = parseSource(raw);
   expect(rows[0]).toMatchObject({ calories: 2000, protein: 170, lift: true, weight: 170, sleep: 7.5 });
   expect(summary(rows, date, {}).xp).toBe(50);
 });
@@ -40,10 +36,6 @@ it('rejects invalid dates, error pages and malformed backups', () => {
   ]) {
     expect(() => readJournal(JSON.stringify({ [date]: value }))).toThrow();
   }
-});
-it('handles HTTP failures without returning empty history', async () => {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 404 })));
-  await expect(fetchLog(new AbortController().signal)).rejects.toThrow('404');
 });
 it('restores edits without awarding XP twice', () => {
   const backup = readJournal(JSON.stringify({ [date]: { calories: 2000, protein: 180, lift: true } }));

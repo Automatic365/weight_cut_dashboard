@@ -1,15 +1,11 @@
-import fallback from '../data.json';
-import overrides from '../data-overrides.json';
 import { parseLogContent } from '../logParser.js';
 import { iso, plan } from '../campaign';
 import type { DayEntry } from '../types';
 
-export const source =
-  import.meta.env.VITE_DAILY_LOG_URL ??
-  'https://raw.githubusercontent.com/Automatic365/daily_nutrition_logs/main/daily_log.md';
+export const source = '';
 export const cacheKey = 'road40:source:' + source;
 export const editKey = 'road40:journal:v1';
-export const archive = fallback as DayEntry[];
+export const archive = [] as DayEntry[];
 export const fields = {
   weight: 'Weight (lb)',
   waistNavel: 'Abdomen (navel)',
@@ -72,22 +68,12 @@ export function loadJournal() {
   return readJournal(localStorage.getItem(editKey) ?? legacy ?? '{}');
 }
 export function parseSource(text: string) {
-  const rows = parseLogContent(text.replace(/\r/g, ''), overrides, {
+  const rows = parseLogContent(text.replace(/\r/g, ''), {}, {
     printDiagnostics: false,
   }) as unknown as DayEntry[];
   if (!rows.length || rows.some((r) => !r.isoDate || !validDate(r.isoDate)))
     throw Error('No valid dated log. Kept saved entries.');
   return rows;
-}
-export async function fetchLog(signal: AbortSignal) {
-  const response = await fetch(source, {
-    signal,
-    cache: 'no-store',
-    credentials: 'omit',
-    referrerPolicy: 'no-referrer',
-  });
-  if (!response.ok) throw Error('Log returned HTTP ' + response.status);
-  return parseSource(await response.text());
 }
 export function mergeRows(remote: DayEntry[], journal: Journal, base: DayEntry[] = archive) {
   const rows = new Map([...base, ...remote].map((d) => [iso(d), d]));
