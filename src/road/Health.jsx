@@ -1,51 +1,94 @@
-import { useState, useEffect } from 'react';
-import { preview } from './health.mjs';
+import { useState, useEffect, useRef } from 'react';
+import { reconcileHealth } from './health.mjs';
 import { read } from './ledger.mjs';
-import { local } from './engine.mjs';
+import { fold, local, addDays } from './engine.mjs';
 import { config } from './config.mjs';
 
-export default function Health({ commit }) {
-  const [result, show] = useState(null);
+const today = () => local(new Date().toISOString(), config.zone).date;
+const stamp = 'road40:lastRead';
+export default function Health({ commit, checked }) {
+  const [items, show] = useState([]);
   const [status, tell] = useState('');
+  const [busy, working] = useState(false);
+  const [last, mark] = useState(() => localStorage.getItem(stamp));
+  const [auto, enable] = useState(() => localStorage.getItem('road40:auto') === 'yes');
   const bridge = window.RoadHealth;
-  function check(snapshot) {
-    return preview(read(), snapshot, local(new Date().toISOString(), config.zone).date);
+  const current = useRef();
+  current.current = {commit, auto};
+  const waiting = useRef(false);
+  function refresh(prompt) {
+    if (!bridge || waiting.current) return;
+    waiting.current = true;
+    checked(null);
+    working(true);
+    show([]);
+    tell('Reading Health Connect…');
+    bridge.postMessage(prompt ? 'preview' : 'refresh');
   }
   useEffect(() => {
     if (!bridge) return;
     bridge.onmessage = ({data}) => {
+      waiting.current = false;
+      working(false);
       try {
-        const snapshot = JSON.parse(data);
-        if (snapshot.error) throw Error(snapshot.error);
-        const next = check(snapshot);
-        show({...next, snapshot});
-        tell(next.data.kcal == null ? 'No complete food totals. Existing nutrition stays unchanged.'
-          : snapshot.count + ' food entries through now');
+        const response = JSON.parse(data);
+        if (response.error) throw Error(response.error);
+        const date = today();
+        const events = read();
+        if (events.bad.length) throw Error('Damaged records. Export a backup first.');
+        const {apply, review, notes} = reconcileHealth(events,response.days,date,current.current.auto);
+        if (apply.length && !current.current.commit(apply)) throw Error('Update failed. Try again.');
+        const yesterday = addDays(date,-1);
+        if (response.days.some(d=>d.date===yesterday && d.count && Number.isFinite(d.kcal)) &&
+            !review.some(x=>x.entry.date===yesterday && x.entry.type==='total')) checked(yesterday);
+        show(review);
+        if (!response.weightAllowed) notes.push('Weight access off.');
+        tell([apply.length ? 'Updated from MacroFactor.' : review.length ? 'Review changes.' : 'No changes.',...notes].join(' '));
+        const time = new Date().toISOString();
+        localStorage.setItem(stamp,time);
+        mark(time);
       } catch (e) { tell(e.message); }
     };
-    return () => { bridge.onmessage = null; };
+    const resume = () => {
+      checked(null);
+      show([]);
+      if (current.current.auto) refresh(false);
+    };
+    window.addEventListener('roadResume',resume);
+    resume();
+    return () => { bridge.onmessage = null; window.removeEventListener('roadResume',resume); };
   }, [bridge]);
-  function apply() {
-    try {
-      const fresh = check(result.snapshot);
-      if (JSON.stringify(fresh.before) !== JSON.stringify(result.before))
-        throw Error('Journal changed. Refresh MacroFactor before saving.');
-      if (commit(fresh.batch)) { show(null); tell('Imported on this device.'); }
-    } catch (e) { show(null); tell(e.message); }
+  function decide(item, accept) {
+    const {entry, previous} = item;
+    const live = fold(read()).live.filter(e=>e.date===entry.date);
+    if (![today(),addDays(today(),-1)].includes(entry.date) || live.some(e=>e.type==='close') ||
+        live.filter(e=>e.type===entry.type).at(-1)?.id !== previous) {
+      show([]); tell('Journal changed. Refresh before saving.'); return;
+    }
+    if (accept && !commit([{...entry,at:new Date().toISOString()}])) return;
+    if (entry.type==='total' && entry.date!==today()) checked(entry.date);
+    show(list=>list.filter(x=>x!==item));
+    tell(accept ? 'Imported on this device.' : 'Saved value kept.');
   }
   return <section>
-    <button disabled={!bridge} onClick={() => {
-      show(null);
-      tell('Reading Health Connect…');
-      bridge.postMessage('preview');
-    }}>Preview MacroFactor</button>
+    <button disabled={!bridge || busy} onClick={()=>refresh(true)}>Preview MacroFactor</button>
+    <label><input type="checkbox" checked={auto} disabled={busy || !bridge} onChange={e=>{
+      const on=e.target.checked;
+      localStorage.setItem('road40:auto',on?'yes':'no');
+      enable(on);
+      current.current.auto=on;
+      if(on) refresh(false);
+    }}/> Refresh on open · keep manual edits</label>
     <div role="status">{bridge ? status : 'Update Android System WebView to import.'}</div>
-    {result && <aside>
-      <b>{result.snapshot.date} · Today’s totals</b>
-      {Object.entries(result.data).map(([key,value]) =>
-        <p key={key}>{{kcal:'Calories', protein:'Protein (g)', weight:'Weight (lb)'}[key]} {result.before[key] ?? '—'} → {value}</p>)}
-      {result.batch.length ? <button className="gold" onClick={apply}>Use these values</button> : 'No changes'}
-      <button onClick={() => { show(null); tell(''); }}>Cancel</button>
-    </aside>}
+    {last && <small>Last successful read · {new Date(last).toLocaleString()}</small>}
+    {items.map(item=>{
+      const {entry:e,before:b}=item;
+      return <aside key={e.id}><b>{e.date}</b>
+        {e.type==='weight' ? <p>Weight {b.weight??'—'} → {e.lb} lb</p> :
+          <p>Calories {b.kcal??'—'} → {e.kcal} · Protein {b.protein??'—'} → {e.protein??'unknown'} g</p>}
+        <button onClick={()=>decide(item,true)}>Use MacroFactor</button>
+        <button onClick={()=>decide(item,false)}>Keep journal</button>
+      </aside>;
+    })}
   </section>;
 }

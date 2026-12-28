@@ -30,7 +30,7 @@ function imported(r) {
   }
   return patch;
 }
-export default function Journal({ live, today, initial, commit, exit, refresh }) {
+export default function Journal({ checked, live, today, initial, commit, exit, refresh }) {
   const [date, setDate] = useState(initial?.date && initial.date <= today ? initial.date : today);
   const [base, reset] = useState(() => values(live, date));
   const [edit, set] = useState(() => imported(initial));
@@ -87,6 +87,8 @@ export default function Journal({ live, today, initial, commit, exit, refresh })
       }
       if (action === 'reopen') patch.closed = false;
       const messages = [];
+      if (window.RoadHealth && action==='close' && date < today && checked !== date)
+        messages.push('MacroFactor has not been verified for this day. Confirm the full day including dinner before closing.');
       for (const [k, v] of Object.entries(patch)) {
         if (latest[k] !== base[k] && latest[k] !== v)
           messages.push(

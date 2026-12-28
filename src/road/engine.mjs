@@ -332,6 +332,8 @@ const TEXT = {
     'You’ve reached goal weight',
     'The job now is holding steady. Review your target with a dietitian.',
   ],
+  CHECK_INCLUDED: ['What’s in your MacroFactor total?', 'Include prelogged meals. This won’t mark anything eaten.'],
+  SNACK_INCLUDED: ['Snack already logged', 'If you prelogged it, follow your plan. If you already ate it, check it off below.'],
   CHECK_DINNER: ['Have you had dinner?', 'If dinner is still ahead, follow your dinner plan. If you already ate, mark dinner as eaten.'],
   AFTER_DINNER: [
     'Check in with your hunger',
@@ -370,7 +372,7 @@ const say = (id, note) => ({
 });
 export const allText = TEXT;
 
-export function evaluate({ now, events, choice = null, config: patch = {} }) {
+export function evaluate({ now, events, choice = null, included = null, config: patch = {} }) {
   const c = { ...defaults, ...patch },
     { date: today, hour } = local(now, c.zone, c.phases.morning);
   const { live: all, conflicts, unconfirmed } = fold(events);
@@ -428,13 +430,18 @@ export function evaluate({ now, events, choice = null, config: patch = {} }) {
   if (d.unwell) primary = 'PAUSED';
   else if (choice === 'hungry') {
     const meals = live.filter((e) => e.date === today && e.type === 'eaten').map((e) => e.kind);
-    if (meals.includes('dinner')) primary = 'AFTER_DINNER';
+    const total = last(live.filter(e=>e.date===today && e.type==='total'));
+    const imported = total?.source === 'macrofactor';
+    const logged = imported && included?.id === total.id ? included.meals : null;
+    if (imported && !logged) primary = 'CHECK_INCLUDED';
+    else if (meals.includes('dinner')) primary = 'AFTER_DINNER';
     else if (phase === 'evening') primary = 'CHECK_DINNER';
     else if (meals.includes('snack')) primary = 'AFTER_SNACK';
+    else if (logged?.includes('snack')) primary = 'SNACK_INCLUDED';
     else if (!d.plan) primary = 'R_HUNGRY_NOPLAN';
     else
       primary =
-        d.kcal != null && d.kcal + d.plan.snack.kcal + d.plan.dinner.kcal > c.kcal.max
+        d.kcal != null && d.kcal + d.plan.snack.kcal + (logged?.includes("dinner") ? 0 : d.plan.dinner.kcal) > c.kcal.max
           ? 'R_HUNGRY_OVER'
           : 'R_HUNGRY_FITS';
   } else if (choice === 'scale')

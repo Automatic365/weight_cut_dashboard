@@ -22,18 +22,36 @@ jobs:
         with:
           gradle-version: '8.11.1'
       - run: npm ci && npm run typecheck && npm test && npm run test:road && npm run build
-      - run: gradle -p android :app:assembleDebug --console=plain
-      - name: Verify signed preview and bundled dashboard
+      - run: gradle -p android :app:assembleRelease --console=plain
+      - name: Check bundle and sign only with the permanent journal key
+        id: sign
+        env:
+          KEYSTORE: ${{ secrets.ROAD40_KEYSTORE }}
+          STORE_PASS: ${{ secrets.ROAD40_PASSWORD }}
         run: |
-          apk=android/app/build/outputs/apk/debug/app-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          set -eu
+          apk=android/app/build/outputs/apk/release/app-release-unsigned.apk
           unzip -p "$apk" assets/index.html | cmp - dist/index.html
-          sha256sum "$apk"
+          if [ -z "$KEYSTORE" ] || [ -z "$STORE_PASS" ]; then
+            echo "::warning::Signing not configured. No installable artifact published."
+            exit 0
+          fi
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          umask 077
+          key="$RUNNER_TEMP/road40.p12"
+          trap 'rm -f "$key"' EXIT
+          printf %s "$KEYSTORE" | base64 -d > "$key"
+          "$tools/zipalign" -f -p 4 "$apk" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-pass env:STORE_PASS --key-pass env:STORE_PASS --out Road40-Journal.apk "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" verify --verbose --print-certs Road40-Journal.apk
+          sha256sum Road40-Journal.apk
+          echo "signed=yes" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
+        if: steps.sign.outputs.signed == 'yes'
         with:
-          name: road40-preview
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 3
+          name: road40-journal
+          path: Road40-Journal.apk
+          retention-days: 7
           if-no-files-found: error
   backup-test:
     runs-on: ubuntu-latest

@@ -210,8 +210,10 @@ export default function Dashboard() {
     location.hash.startsWith('#log=') ? ingest(location.hash, { today: today() }) : null,
   );
   const [choice, choose] = useState(null);
+  const [included, setIncluded] = useState(null);
+  const [checked, setChecked] = useState(null);
   const [planning, plan] = useState(false);
-  const s = useMemo(() => evaluate({ now, events: events ?? [], choice }), [events, now, choice]);
+  const s = useMemo(() => evaluate({ now, events: events ?? [], choice, included }), [events, now, choice, included]);
   const live = useMemo(() => fold(events ?? []).live, [events]);
   const d = dayView(live, s.date, s.date);
   const next = deadlines.find((m) => m.end > Date.now());
@@ -296,6 +298,7 @@ export default function Dashboard() {
   }, [s.date]);
   const banner = s.banner?.id === 'LOSS_SUSTAINED' ? null : s.banner;
   const answer = (k) => {
+    setIncluded(null);
     if (add('call', { choice: k })) choose(k);
   };
   const actions = (
@@ -310,6 +313,7 @@ export default function Dashboard() {
   const main = s.primary;
   const eaten = live.filter((e) => e.date === s.date && e.type === 'eaten').map((e) => e.kind);
   const yesterday = addDays(s.date, -1);
+  const holdPrior = window.RoadHealth && checked !== yesterday;
   const prior = dayView(live, yesterday, s.date);
   const isCall = s.callButtons.length > 0;
   const budget = !paused && s.remaining && (
@@ -337,7 +341,7 @@ export default function Dashboard() {
         </div>
         <span className="tag">{enabled ? 'Check sync in Intel' : 'Local only'}</span>
       </header>
-      {window.location.hostname === 'appassets.androidplatform.net' && <Health commit={commit} />}
+      {window.location.hostname === 'appassets.androidplatform.net' && <Health checked={setChecked} commit={commit} />}
       {!!events?.bad?.length && (
         <aside>Skipped {events.bad.length} damaged records. Export raw backup in Intel.</aside>
       )}
@@ -379,7 +383,13 @@ export default function Dashboard() {
                 ? 'Dinner checked in. Close your day when ready.'
                 : main.body}
             </p>
-            {!paused && choice === 'hungry' && food && (
+            {main.id === 'CHECK_INCLUDED' && <div className="pair">
+              {[[],['snack'],['dinner'],['snack','dinner']].map(meals=>
+                <button key={meals.join()} onClick={()=>setIncluded({
+                  id:live.filter(e=>e.date===s.date && e.type==='total').at(-1)?.id, meals
+                })}>{meals.join(' + ') || 'Neither'}</button>)}
+            </div>}
+            {!paused && main.id !== 'CHECK_INCLUDED' && choice === 'hungry' && food && (
               <div className="pair">
                 {['snack', 'dinner'].map((k) => (
                   <button
@@ -402,8 +412,8 @@ export default function Dashboard() {
             {!paused && choice === 'offplan' && (
               <button onClick={() => open()}>Log rough calories</button>
             )}
-            {main.note && <p>{main.note}</p>}
-            {!paused && main.note && prior.state === 'open' && prior.kcal != null && (
+            {main.note && <p>{holdPrior && prior.state==='open' ? 'Refresh MacroFactor before closing yesterday, or verify totals in Daily log.' : main.note}</p>}
+            {!paused && !holdPrior && main.note && prior.state === 'open' && prior.kcal != null && (
               <button onClick={() => add('close', {}, yesterday)}>
                 Close yesterday at {prior.kcal} kcal
               </button>
@@ -482,6 +492,7 @@ export default function Dashboard() {
       )}
       {tab === 1 && (
         <Journal
+          checked={checked}
           key={(initial?.id || '') + (initial?.date || s.date)}
           refresh={replace}
           initial={initial}
