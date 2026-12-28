@@ -1,3 +1,4 @@
+import DriveSync from './components/DriveSync';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Crosshair } from 'lucide-react';
 import type { DayEntry } from './types';
@@ -88,6 +89,7 @@ export default function CutProgressDashboard({
         </span>
         <button onClick={refresh}>Refresh</button>
       </div>
+      <DriveSync journal={journal} save={save} paused={editing}/>
       {page === 'Command Center' && (
         <>
           <Countdowns now={now} />

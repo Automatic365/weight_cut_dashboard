@@ -1,3 +1,4 @@
+import {MergeReview} from './DriveSync';
 import { useState, useRef, useEffect } from 'react';
 import type { DayEntry } from '../types';
 import { confirmedTotals } from '../logParser.js';
@@ -183,7 +184,7 @@ export default function LogEditor({
           value={draft.notes ?? ''}
           onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
         />
-        <small>Saved only in this browser. Local fields take priority over the source log.</small>
+        <small>Saved locally. Drive sync requires sign-in. Local fields take priority over the source log.</small>
         {message && (
           <p role="status" className="text-amber-300">
             {message}
@@ -214,12 +215,7 @@ export default function LogEditor({
               }}
             />
           </label>
-          {restore && (
-            <button type="button" onClick={() => saveAndClose({ ...restore, ...journal })}>
-              Import {Object.keys(restore).filter((d) => !journal[d]).length} new dates · keep existing
-              records
-            </button>
-          )}
+          {restore && <MergeReview local={journal} incoming={restore} apply={saveAndClose}/>}
           {journal[date] && (
             <button
               type="button"
