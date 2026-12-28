@@ -44,6 +44,7 @@ jobs:
           "$tools/zipalign" -f -p 4 "$apk" "$RUNNER_TEMP/aligned.apk"
           "$tools/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-pass env:STORE_PASS --key-pass env:STORE_PASS --out Road40-Journal.apk "$RUNNER_TEMP/aligned.apk"
           "$tools/apksigner" verify --verbose --print-certs Road40-Journal.apk
+          "$tools/apksigner" verify --print-certs Road40-Journal.apk | grep -Fi 'certificate SHA-256 digest: cdede9220cd86931576b63b5c67a70f4f1ca9e674333100c1314eb7f4f078a97'
           sha256sum Road40-Journal.apk
           echo "signed=yes" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
