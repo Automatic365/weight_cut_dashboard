@@ -4,7 +4,7 @@ plugins {
 }
 android {
     namespace 'app.road40'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId 'app.road40'
         minSdk 28
