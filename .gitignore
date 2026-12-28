@@ -6,3 +6,7 @@ node_modules
 /src/sync-metadata.json
 .env*.local
 *.private.json
+
+/android/.gradle/
+/android/app/build/
+/android/local.properties

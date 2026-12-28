@@ -1,3 +1,4 @@
+import Health from './Health.jsx';
 import { Profile, History } from './Progress';
 import { useEffect, useState, useMemo } from 'react';
 import { Radio, NotebookPen, Activity, ShieldCheck } from 'lucide-react';
@@ -336,6 +337,7 @@ export default function Dashboard() {
         </div>
         <span className="tag">{enabled ? 'Check sync in Intel' : 'Local only'}</span>
       </header>
+      {window.location.hostname === 'appassets.androidplatform.net' && <Health commit={commit} />}
       {!!events?.bad?.length && (
         <aside>Skipped {events.bad.length} damaged records. Export raw backup in Intel.</aside>
       )}
