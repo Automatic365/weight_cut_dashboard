@@ -24,6 +24,11 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.time.*
 
+// MacroFactor can timestamp a date-only weigh-in at midnight. Food still rolls over at 4 AM.
+internal fun weightWindow(date: LocalDate, now: ZonedDateTime): Pair<Instant, Instant> =
+    date.atStartOfDay(now.zone).toInstant() to
+        minOf(now.toInstant(), date.plusDays(1).atStartOfDay(now.zone).toInstant())
+
 class Privacy : ComponentActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -171,7 +176,7 @@ class Main : ComponentActivity() {
                         val start = date.atTime(4,0).atZone(now.zone).toInstant()
                         val end = minOf(now.toInstant(), date.plusDays(1).atTime(4,0).atZone(now.zone).toInstant())
                         if (start >= end) continue
-                        days.put(snapshot(client, date, TimeRangeFilter.between(start,end), start, end, weight in allowed))
+                        days.put(snapshot(client, date, TimeRangeFilter.between(start,end), start, end, if (weight in allowed) weightWindow(date, now) else null))
                     }
                     finishRead(null, JSONObject().put("days", days).put("weightAllowed", weight in allowed))
                 }
@@ -182,7 +187,7 @@ class Main : ComponentActivity() {
     }
 
     private suspend fun snapshot(client: HealthConnectClient, day: LocalDate, range: TimeRangeFilter,
-        start: Instant, end: Instant, useWeight: Boolean): JSONObject {
+        start: Instant, end: Instant, weightTimes: Pair<Instant, Instant>?): JSONObject {
         val source = setOf(DataOrigin("com.sbs.diet"))
         val entries = mutableMapOf<String, NutritionRecord>()
         var token: String? = null
@@ -193,8 +198,10 @@ class Main : ComponentActivity() {
                 .forEach { entries[it.metadata.id] = it }
             token = page.pageToken
         } while (token != null)
-        val weight = if (useWeight) client.readRecords(ReadRecordsRequest(WeightRecord::class, range,
-            dataOriginFilter = source, ascendingOrder = false, pageSize = 1)).records.firstOrNull() else null
+        val weight = weightTimes?.let { (from, until) ->
+            client.readRecords(ReadRecordsRequest(WeightRecord::class, TimeRangeFilter.between(from, until),
+            dataOriginFilter = source, ascendingOrder = false, pageSize = 1)).records.firstOrNull()
+        }
         val foods = entries.values
         val out = JSONObject().put("date", day.toString()).put("count", foods.size)
         if (foods.isNotEmpty() && foods.all { it.energy != null }) {
