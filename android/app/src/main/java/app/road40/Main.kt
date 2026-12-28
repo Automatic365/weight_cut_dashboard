@@ -1,6 +1,13 @@
 package app.road40
 
 import android.os.Bundle
+import android.net.Uri
+import android.widget.FrameLayout
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import kotlinx.coroutines.*
+import org.json.JSONArray
 import android.webkit.*
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -22,18 +29,58 @@ class Privacy : ComponentActivity() {
         super.onCreate(state)
         setContentView(TextView(this).apply {
             setPadding(60,120,60,60)
-            text = "Road to 40 reads MacroFactor nutrition and weight when you request a preview. Only approved totals are saved on this device. No uploads. Revoke access in Health Connect. Clearing app storage removes your local journal."
+            text = "Road to 40 reads MacroFactor nutrition and weight during preview or an enabled foreground refresh. Backups go only to the location you choose. No uploads. Revoke access in Health Connect. Clearing app storage removes your local journal."
         })
     }
 }
 
 class Main : ComponentActivity() {
     private val origin = "https://appassets.androidplatform.net"
-    private val permissions = setOf(HealthPermission.getReadPermission(NutritionRecord::class),
-        HealthPermission.getReadPermission(WeightRecord::class))
+    private val nutrition = HealthPermission.getReadPermission(NutritionRecord::class)
+    private val weight = HealthPermission.getReadPermission(WeightRecord::class)
     private var pending: JavaScriptReplyProxy? = null
+    private var task: Job? = null
+    private lateinit var view: WebView
+    private var fileReply: JavaScriptReplyProxy? = null
+    private var exportText: String? = null
+    private val create = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { transfer(it, true) }
+    private val open = registerForActivityResult(ActivityResultContracts.OpenDocument()) { transfer(it, false) }
+
+    private fun transfer(uri: Uri?, writing: Boolean) {
+        val reply = fileReply ?: return
+        lifecycleScope.launch {
+            val result = JSONObject()
+            try {
+                if (uri == null) result.put("cancel", true)
+                else withContext(Dispatchers.IO) {
+                    if (writing) {
+                        val bytes = requireNotNull(exportText).toByteArray()
+                        requireNotNull(contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
+                        result.put("saved", true)
+                    } else {
+                        val text = requireNotNull(contentResolver.openInputStream(uri)).bufferedReader().use { reader ->
+                            val out = StringBuilder()
+                            val buf = CharArray(8192)
+                            while (true) {
+                                val n = reader.read(buf)
+                                if (n < 0) break
+                                require(out.length + n <= 8000000)
+                                out.append(buf, 0, n)
+                            }
+                            out.toString()
+                        }
+                        result.put("text", text)
+                    }
+                }
+            } catch (_: Exception) { result.put("error", "File operation failed. Check file size and access.") }
+            fileReply = null
+            exportText = null
+            reply.postMessage(result.toString())
+        }
+    }
+
     private val request = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) {
-        if (it.containsAll(permissions)) read(false) else finishRead("Allow nutrition and weight to preview both.")
+        if (pending != null) read(false)
     }
 
     private fun finishRead(error: String?, result: JSONObject = JSONObject()) {
@@ -46,13 +93,17 @@ class Main : ComponentActivity() {
         super.onCreate(state)
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/weight_cut_dashboard/", WebViewAssetLoader.AssetsPathHandler(this)).build()
-        val view = WebView(this)
-        setContentView(view)
-        view.setOnApplyWindowInsetsListener { v, inset ->
-            v.setPadding(inset.systemWindowInsetLeft, inset.systemWindowInsetTop,
-                inset.systemWindowInsetRight, inset.systemWindowInsetBottom)
-            inset
+        view = WebView(this)
+        val frame = FrameLayout(this)
+        frame.addView(view)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        ViewCompat.setOnApplyWindowInsetsListener(frame) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
+                WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            WindowInsetsCompat.CONSUMED
         }
+        setContentView(frame)
         view.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -67,54 +118,90 @@ class Main : ComponentActivity() {
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(view, "RoadHealth", setOf(origin)) { _, msg, _, main, reply ->
-                if (main && msg.data == "preview" && pending == null) {
-                    pending = reply
-                    read(true)
+                if (main && msg.data in listOf("preview", "refresh")) {
+                    if (pending == null) {
+                        pending = reply
+                        read(msg.data == "preview")
+                    }
+                }
+            }
+            WebViewCompat.addWebMessageListener(view, "RoadFiles", setOf(origin)) { _, msg, _, main, reply ->
+                if (main && fileReply == null) {
+                    fileReply = reply
+                    try {
+                        val body = JSONObject(msg.data ?: "{}")
+                        if (body.has("text")) {
+                            exportText = body.getString("text")
+                            require(exportText!!.length <= 8000000)
+                            create.launch("road40-" + LocalDate.now() + ".json")
+                        } else open.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                    } catch (_: Exception) {
+                        fileReply = null
+                        exportText = null
+                        reply.postMessage(JSONObject().put("error", "Cannot open file picker or file too large.").toString())
+                    }
                 }
             }
         }
         view.loadUrl("$origin/weight_cut_dashboard/index.html")
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::view.isInitialized && pending == null && fileReply == null)
+            view.evaluateJavascript("window.dispatchEvent(new Event('roadResume'))", null)
+    }
+
     private fun read(prompt: Boolean) {
-        lifecycleScope.launch {
+        task = lifecycleScope.launch {
             try {
-                if (HealthConnectClient.getSdkStatus(this@Main) != HealthConnectClient.SDK_AVAILABLE) {
-                    finishRead("Install or update Health Connect first.")
-                    return@launch
+                withTimeout(15000) {
+                    check(HealthConnectClient.getSdkStatus(this@Main) == HealthConnectClient.SDK_AVAILABLE)
+                    val client = HealthConnectClient.getOrCreate(this@Main)
+                    val allowed = client.permissionController.getGrantedPermissions()
+                    if (nutrition !in allowed) {
+                        if (prompt) request.launch(setOf(nutrition, weight))
+                        else finishRead("Nutrition access needed. Tap Preview MacroFactor.")
+                        return@withTimeout
+                    }
+                    val now = ZonedDateTime.now(ZoneId.of("America/Chicago"))
+                    val day = if (now.hour < 4) now.toLocalDate().minusDays(1) else now.toLocalDate()
+                    val days = JSONArray()
+                    for (date in listOf(day, day.minusDays(1))) {
+                        val start = date.atTime(4,0).atZone(now.zone).toInstant()
+                        val end = minOf(now.toInstant(), date.plusDays(1).atTime(4,0).atZone(now.zone).toInstant())
+                        if (start >= end) continue
+                        days.put(snapshot(client, date, TimeRangeFilter.between(start,end), start, end, weight in allowed))
+                    }
+                    finishRead(null, JSONObject().put("days", days).put("weightAllowed", weight in allowed))
                 }
-                val client = HealthConnectClient.getOrCreate(this@Main)
-                if (!client.permissionController.getGrantedPermissions().containsAll(permissions)) {
-                    if (prompt) request.launch(permissions) else finishRead("Access unavailable.")
-                    return@launch
-                }
-                val now = ZonedDateTime.now(ZoneId.of("America/Chicago"))
-                val day = if (now.hour < 4) now.toLocalDate().minusDays(1) else now.toLocalDate()
-                val start = day.atTime(4,0).atZone(now.zone).toInstant()
-                val source = setOf(DataOrigin("com.sbs.diet"))
-                val range = TimeRangeFilter.between(start, now.toInstant())
-                val entries = mutableMapOf<String, NutritionRecord>()
-                var token: String? = null
-                do {
-                    val page = client.readRecords(ReadRecordsRequest(NutritionRecord::class,
-                        range, dataOriginFilter = source, pageToken = token))
-                    page.records.filter { it.startTime >= start && it.startTime < now.toInstant() }
-                        .forEach { entries[it.metadata.id] = it }
-                    token = page.pageToken
-                } while (token != null)
-                val weight = client.readRecords(ReadRecordsRequest(WeightRecord::class, range,
-                    dataOriginFilter = source, ascendingOrder = false, pageSize = 1)).records.firstOrNull()
-                val foods = entries.values
-                val out = JSONObject().put("date", day.toString()).put("count", foods.size)
-                if (foods.isNotEmpty() && foods.all { it.energy != null && it.protein != null }) {
-                    out.put("kcal", foods.sumOf { it.energy!!.inKilocalories })
-                    out.put("protein", foods.sumOf { it.protein!!.inGrams })
-                }
-                weight?.let { out.put("weight", it.weight.inPounds) }
-                finishRead(null, out)
             } catch (_: Exception) {
-                finishRead("Unable to read Health Connect. Check permissions and retry.")
+                finishRead("Health Connect unavailable. Saved values kept. Try again.")
             }
         }
+    }
+
+    private suspend fun snapshot(client: HealthConnectClient, day: LocalDate, range: TimeRangeFilter,
+        start: Instant, end: Instant, useWeight: Boolean): JSONObject {
+        val source = setOf(DataOrigin("com.sbs.diet"))
+        val entries = mutableMapOf<String, NutritionRecord>()
+        var token: String? = null
+        do {
+            val page = client.readRecords(ReadRecordsRequest(NutritionRecord::class,
+                range, dataOriginFilter = source, pageToken = token))
+            page.records.filter { it.startTime >= start && it.startTime < end }
+                .forEach { entries[it.metadata.id] = it }
+            token = page.pageToken
+        } while (token != null)
+        val weight = if (useWeight) client.readRecords(ReadRecordsRequest(WeightRecord::class, range,
+            dataOriginFilter = source, ascendingOrder = false, pageSize = 1)).records.firstOrNull() else null
+        val foods = entries.values
+        val out = JSONObject().put("date", day.toString()).put("count", foods.size)
+        if (foods.isNotEmpty() && foods.all { it.energy != null }) {
+            out.put("kcal", foods.sumOf { it.energy!!.inKilocalories })
+            if (foods.all { it.protein != null }) out.put("protein", foods.sumOf { it.protein!!.inGrams })
+        }
+        weight?.let { out.put("weight", it.weight.inPounds) }
+        return out
     }
 }

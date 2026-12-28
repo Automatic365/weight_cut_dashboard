@@ -11,15 +11,19 @@ android {
     }
     kotlinOptions { jvmTarget = '17' }
     defaultConfig {
-        applicationId 'app.road40'
+        applicationId 'app.road40.journal'
         minSdk 28
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         targetSdk 35
-        versionCode 1
+        versionCode = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger() + 100
         versionName '2.3-preview'
     }
     sourceSets.main.assets.srcDirs = ['../../dist']
 }
 dependencies {
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test.espresso:espresso-intents:3.6.1'
     implementation 'androidx.activity:activity-ktx:1.10.1'
     implementation 'androidx.webkit:webkit:1.13.0'
     implementation 'androidx.health.connect:connect-client:1.1.0'

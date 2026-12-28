@@ -1,3 +1,4 @@
+import Files from './Files';
 import { useState, useEffect, useRef } from 'react';
 import { authorize, drive, heads } from '../utils/drive';
 import { loadJournal } from '../utils/runtimeData';
@@ -168,6 +169,7 @@ export default function Connection({ events, replace, commit }) {
       )}
       <details>
         <summary>Backups and previous logs</summary>
+        {window.RoadFiles ? <Files events={events} commit={commit} /> : <>
         <p>Imports only dates absent from this device. Previous records stay intact.</p>
         <button disabled={!ready} onClick={() => migrate(true)}>
           Import V2.1 from Drive
@@ -203,6 +205,7 @@ export default function Connection({ events, replace, commit }) {
             }}
           />
         </label>
+        </>}
       </details>
     </section>
   );

@@ -2,7 +2,7 @@
     <uses-permission android:name="android.permission.health.READ_NUTRITION"/>
     <uses-permission android:name="android.permission.health.READ_WEIGHT"/>
     <queries><package android:name="com.google.android.apps.healthdata"/></queries>
-    <application android:allowBackup="false" android:label="Road to 40 Preview" android:theme="@android:style/Theme.Material.NoActionBar">
+    <application android:allowBackup="false" android:label="Road to 40 Journal" android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".Privacy" android:exported="true">
             <intent-filter><action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"/></intent-filter>
         </activity>
@@ -12,7 +12,7 @@
                 <category android:name="android.intent.category.HEALTH_PERMISSIONS"/>
             </intent-filter>
         </activity-alias>
-        <activity android:name=".Main" android:exported="true">
+        <activity android:name=".Main" android:configChanges="orientation|screenSize|keyboardHidden" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
