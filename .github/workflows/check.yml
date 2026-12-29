@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,8 +18,8 @@ jobs:
       - run: npm run build
       - name: Verify daily logging and mobile intake
         run: |
-          npm install --no-save --package-lock=false --ignore-scripts playwright@1.58.2
-          npx playwright install chromium --only-shell
+          npm install --prefix tests/road40 --no-save --ignore-scripts playwright@1.58.2
+          tests/road40/node_modules/.bin/playwright install chromium --only-shell
           npm run preview -- --host 127.0.0.1 --strictPort &
           curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:4173/weight_cut_dashboard/ >/dev/null
           node tests/road40/browser.mjs
