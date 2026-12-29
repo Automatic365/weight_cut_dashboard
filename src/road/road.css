@@ -271,3 +271,33 @@
 .road .digits small {
   letter-spacing: 0;
 }
+
+.road .intake, .road .logActions {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 9px;
+  min-width: 0;
+}
+.road .box.intake {
+  padding: 16px;
+  background: linear-gradient(135deg,#16283c,#0d1725 80%);
+}
+.road .intake h2 {font-size: clamp(18px,5vw,24px)}
+.road .intake small, .road .intake [role=status] {color:#b6c8dd;font-size:13px;line-height:1.4}
+.road .intake .via, .road .dayState {color:#82e4cc}
+.road .dayState {font-size:13px;white-space:nowrap}
+.road .nutrition {width:100%;text-align:right;font-variant-numeric:tabular-nums;border-collapse:collapse}
+.road .nutrition th:first-child {text-align:left}
+.road .nutrition th {font-weight:500;font-size:14px;color:#bdcde0}
+.road .nutrition thead th {font-size:12px}
+.road .nutrition td, .road .nutrition th {padding:5px 0}
+.road .nutrition td {font-size:clamp(14px,4vw,18px)}
+.road .nutrition td:nth-child(2) {font-weight:750;color:#ffbf76}
+.road .nutrition tbody tr, .road .weightLine {border-top:1px solid #33475f}
+.road .weightLine {padding-top:8px;display:grid;gap:3px}
+.road .weightLine strong {margin-left:8px}
+.road .intake summary {font-size:14px}
+.road .intake input[type=checkbox] {min-height:20px;width:20px;vertical-align:middle}
+.road .intake label {display:block;padding:12px 0}
+.road .logActions button:disabled {opacity:.55}
+.road .corrections .pair {margin-top:12px}

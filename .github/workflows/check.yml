@@ -16,3 +16,11 @@ jobs:
       - run: npm test
       - run: npm run test:road
       - run: npm run build
+      - name: Verify daily logging and mobile intake
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts playwright@1.58.2
+          npx playwright install chromium --only-shell
+          npm run preview -- --host 127.0.0.1 --strictPort &
+          curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:4173/weight_cut_dashboard/ >/dev/null
+          node tests/road40/browser.mjs
+          node tests/road40/intake.browser.mjs

@@ -1,3 +1,4 @@
+import Intake, { when } from './Intake';
 import { useState, useEffect, useRef } from 'react';
 import { reconcileHealth } from './health.mjs';
 import { read } from './ledger.mjs';
@@ -6,7 +7,7 @@ import { config } from './config.mjs';
 
 const today = () => local(new Date().toISOString(), config.zone).date;
 const stamp = 'road40:lastRead';
-export default function Health({ commit, checked }) {
+export default function Health({ commit, checked, visible, live, date, target, reviewDay }) {
   const [items, show] = useState([]);
   const [status, tell] = useState('');
   const [busy, working] = useState(false);
@@ -43,7 +44,9 @@ export default function Health({ commit, checked }) {
             !review.some(x=>x.entry.date===yesterday && x.entry.type==='total')) checked(yesterday);
         show(review);
         if (!response.weightAllowed) notes.push('Weight access off.');
-        tell([apply.length ? 'Updated from MacroFactor.' : review.length ? 'Review changes.' : 'No changes.',...notes].join(' '));
+        const relevant = notes.filter(note => !note.startsWith(yesterday))
+          .map(note => note.replace(date+' · No usable food entries. Saved totals kept.', 'No food totals received today. Saved values kept.'));
+        tell([review.length ? 'Review changes below.' : '', ...relevant].filter(Boolean).join(' '));
         const time = new Date().toISOString();
         localStorage.setItem(stamp,time);
         mark(time);
@@ -70,17 +73,31 @@ export default function Health({ commit, checked }) {
     show(list=>list.filter(x=>x!==item));
     tell(accept ? 'Imported on this device.' : 'Saved value kept.');
   }
-  return <section>
-    <button disabled={!bridge || busy} onClick={()=>refresh(true)}>Preview MacroFactor</button>
+  const native = !!bridge || window.location.hostname === 'appassets.androidplatform.net';
+  if (!visible && !items.length) return null;
+  return <section className="box intake">
+    {visible && <Intake live={live} date={date} target={target}/>}
+    {visible && <div className={native ? 'pair' : ''}>
+      {native && <button disabled={!bridge || busy} onClick={()=>refresh(true)}>{busy ? 'Checking…' : 'Refresh now'}</button>}
+      <button className="gold" onClick={reviewDay}>Review intake</button>
+    </div>}
+    {native && visible && <>
+    <small>{last ? 'Last checked ' + when(last) : 'No successful check yet'} · {auto ? 'Auto on' : 'Auto off'}</small>
+    <details>
+    <summary>MacroFactor · sync settings</summary>
+    <p>MacroFactor → Health Connect → Journal. Food logged for later appears after its scheduled time and the next refresh. Food days start at 4 AM Central. Weight uses the calendar date.</p>
     <label><input type="checkbox" checked={auto} disabled={busy || !bridge} onChange={e=>{
       const on=e.target.checked;
       localStorage.setItem('road40:auto',on?'yes':'no');
       enable(on);
       current.current.auto=on;
       if(on) refresh(false);
-    }}/> Refresh on open · keep manual edits</label>
-    <div role="status">{bridge ? status : 'Update Android System WebView to import.'}</div>
-    {last && <small>Last successful read · {new Date(last).toLocaleString()}</small>}
+    }}/> Refresh on open</label>
+    <p>Manual changes always need your approval before replacement. With auto off, review each import.</p>
+    </details>
+    </>}
+    {native && (status || !bridge) && <div role="status">{bridge ? status : 'Update Android System WebView to import.'}</div>}
+
     {items.map(item=>{
       const {entry:e,before:b}=item;
       return <aside key={e.id}><b>{e.date}</b>

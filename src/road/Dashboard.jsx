@@ -319,22 +319,6 @@ export default function Dashboard() {
   const holdPrior = window.RoadHealth && checked !== yesterday;
   const prior = dayView(live, yesterday, s.date);
   const isCall = s.callButtons.length > 0;
-  const budget = !paused && s.remaining && (
-    <div className="budget">
-      {d.kcal > 2100 ? (
-        'Over your range today'
-      ) : (
-        <>
-          <span>
-            <strong>{Math.max(0, 2000 - d.kcal)}</strong> kcal left
-          </span>
-        </>
-      )}
-      <span>
-        <strong>{d.protein == null ? 'Unknown' : s.remaining.protein + 'g'}</strong> protein left
-      </span>
-    </div>
-  );
   return (
     <main className="road">
       <header className="row">
@@ -342,9 +326,9 @@ export default function Dashboard() {
           <span className="tag">Road to 40　/　{stamp(s.date)}</span>
           <div>{next ? next.name + ' · ' + days + ' days' : 'Campaign complete'}</div>
         </div>
-        <span className="tag">{enabled ? 'Check sync in Intel' : 'Local only'}</span>
+        <span className="tag">{enabled ? 'Check sync in Intel' : 'Saved locally'}</span>
       </header>
-      {window.location.hostname === 'appassets.androidplatform.net' && <Health checked={setChecked} commit={commit} />}
+
       {!!events?.bad?.length && (
         <aside>Skipped {events.bad.length} damaged records. Export raw backup in Intel.</aside>
       )}
@@ -356,13 +340,13 @@ export default function Dashboard() {
           {s.conflicts.length} conflicting edits. Check the latest totals before closing.
         </p>
       )}
+      {tab === 0 && !planning && banner && <aside><b>{banner.headline}</b> {banner.body}</aside>}
+      <Health checked={setChecked} commit={commit} live={live} date={s.date}
+        target={s.target} visible={tab === 0 && !planning && !paused}
+        reviewDay={() => open()} />
       {tab === 0 && !planning && (
         <>
-          {banner && (
-            <aside>
-              <b>{banner.headline}</b> {banner.body}
-            </aside>
-          )}
+
           <section className="box lead">
             <div className="hero">
               <img src={import.meta.env.BASE_URL + 'avatar.jpg'} alt="Fighter avatar" />
@@ -439,7 +423,6 @@ export default function Dashboard() {
             ) : (
               d.state !== 'closed' && (
                 <>
-                  {budget}
                   {food && (
                     <div className="meals">
                       <b>{food.snack.name}</b> · {food.snack.kcal} kcal
@@ -473,8 +456,7 @@ export default function Dashboard() {
           </section>
           {!paused && (
             <>
-              <div className="pair">
-                <button onClick={() => open()}>Update totals</button>
+              <div>
                 <button onClick={() => plan(true)}>{food ? 'Edit meal plan' : 'Meal plan'}</button>
               </div>
               {training && (

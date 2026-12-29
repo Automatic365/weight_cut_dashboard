@@ -1,3 +1,4 @@
+import Intake from './Intake';
 import { useState } from 'react';
 import { changes, read } from './ledger.mjs';
 import { ingest, limits } from './ingest.mjs';
@@ -145,9 +146,16 @@ export default function Journal({ checked, live, today, initial, commit, exit, r
           }}
         />
       </label>
+      <div className="intake">
+        <Intake compact live={live} date={date}/>
+      </div>
+      <details key={date} open={!!result} className="corrections">
+      <summary>Advanced · correct totals or paste an update</summary>
+      <p>Use only if the saved totals are wrong or missing. These edits stay in Journal.</p>
       {!result?.id && (
         <details>
           <summary>Paste a ChatGPT update</summary>
+          <p>Optional. Paste full-day totals to replace the saved numbers, not a single meal.</p>
           <textarea
             aria-label="Update"
             value={paste}
@@ -196,55 +204,7 @@ export default function Journal({ checked, live, today, initial, commit, exit, r
             </label>
           ))}
       </div>
-      {error && <p role="alert">{error}</p>}
-      {warning && (
-        <aside role="alert">
-          {warning.messages.map((x) => (
-            <p key={x}>{x}</p>
-          ))}
-          <button type="button" onClick={() => submit(warning.action, true)}>
-            Use my edits
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              const fresh = read();
-              refresh(fresh);
-              reset(values(fold(fresh).live, date));
-              set({});
-              warn(null);
-              show(null);
-            }}
-          >
-            Keep latest
-          </button>
-        </aside>
-      )}
-      {result && (
-        <button
-          type="button"
-          onClick={() => {
-            set({});
-            show(null);
-            warn(null);
-            fail('');
-          }}
-        >
-          Discard import
-        </button>
-      )}
-      <fieldset className="pair" disabled={blocked || pending || !!warning}>
-        <button className="gold" value="save">
-          {state.state === 'closed' ? 'Save changes' : 'Save open'}
-        </button>
-        {state.state === 'closed' ? (
-          <button type="button" onClick={() => submit('reopen')}>
-            Reopen day
-          </button>
-        ) : (
-          <button value="close">Save closed</button>
-        )}
-      </fieldset>
+      </details>
       <details>
         <summary>More · measurements and training</summary>
         <div className="pair">
@@ -286,6 +246,57 @@ export default function Journal({ checked, live, today, initial, commit, exit, r
           />
         </label>
       </details>
+      {error && <p role="alert">{error}</p>}
+      {warning && (
+        <aside role="alert">
+          {warning.messages.map((x) => (
+            <p key={x}>{x}</p>
+          ))}
+          <button type="button" onClick={() => submit(warning.action, true)}>
+            Use my edits
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const fresh = read();
+              refresh(fresh);
+              reset(values(fold(fresh).live, date));
+              set({});
+              warn(null);
+              show(null);
+            }}
+          >
+            Keep latest
+          </button>
+        </aside>
+      )}
+      {result && (
+        <button
+          type="button"
+          onClick={() => {
+            set({});
+            show(null);
+            warn(null);
+            fail('');
+          }}
+        >
+          Discard import
+        </button>
+      )}
+      {state.state !== 'closed' && <p>Finish once all food is logged. This stops imports for this day until you reopen it.</p>}
+      <fieldset className="logActions" disabled={blocked || pending || !!warning}>
+        <button value="save" disabled={!Object.keys(edit).length}>
+          Save changes
+        </button>
+        {state.state === 'closed' ? (
+          <button type="button" onClick={() => submit('reopen')}>
+            Reopen day
+          </button>
+        ) : (
+          <button className="gold" value="close">{date === today ? 'Finish logging for today' : 'Finish logging for this day'}</button>
+        )}
+      </fieldset>
+
     </form>
   );
 }

@@ -166,7 +166,7 @@ class Main : ComponentActivity() {
                     val allowed = client.permissionController.getGrantedPermissions()
                     if (nutrition !in allowed) {
                         if (prompt) request.launch(setOf(nutrition, weight))
-                        else finishRead("Nutrition access needed. Tap Preview MacroFactor.")
+                        else finishRead("Nutrition access needed. Tap Refresh now.")
                         return@withTimeout
                     }
                     val now = ZonedDateTime.now(ZoneId.of("America/Chicago"))
