@@ -33,7 +33,7 @@ try {
   assert.equal(await page.getByLabel('Calories', { exact: true }).inputValue(), '1650');
   assert.equal(await page.getByLabel('Protein · g').inputValue(), '120');
   console.log('B1 passed');
-  await click(page, 'Finish logging for today');
+  await click(page, 'Matches MacroFactor: 1,650 kcal, 120 g protein. Finish day.');
   const closed = page.getByRole('heading', { name: 'Day closed' });
   await closed.waitFor();
   await log();

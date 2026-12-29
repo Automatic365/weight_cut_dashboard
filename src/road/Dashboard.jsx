@@ -1,3 +1,4 @@
+import FinishDay, { evening } from './FinishDay';
 import Health from './Health.jsx';
 import { Profile, History } from './Progress';
 import { useEffect, useState, useMemo } from 'react';
@@ -368,7 +369,9 @@ export default function Dashboard() {
             <p>
               {eaten.includes('dinner') && main.id === 'CALL_DONE'
                 ? 'Dinner checked in. Close your day when ready.'
-                : main.body}
+                : main.id === 'R_OFFPLAN' && evening(now)
+                  ? 'Log it roughly in MacroFactor and move on. Tomorrow’s target stays the same.'
+                  : main.body}
             </p>
             {main.id === 'CHECK_INCLUDED' && <div className="pair">
               {[[],['snack'],['dinner'],['snack','dinner']].map(meals=>
@@ -396,14 +399,22 @@ export default function Dashboard() {
                 ))}
               </div>
             )}
-            {!paused && choice === 'offplan' && (
-              <button onClick={() => open()}>Log rough calories</button>
+            {!paused && choice === 'offplan' && !evening(now) && (
+              <p>Log it roughly in MacroFactor.</p>
             )}
             {main.note && <p>{holdPrior && prior.state==='open' ? 'Refresh MacroFactor before closing yesterday, or verify totals in Daily log.' : main.note}</p>}
             {!paused && !holdPrior && main.note && prior.state === 'open' && prior.kcal != null && (
-              <button onClick={() => add('close', {}, yesterday)}>
-                Close yesterday at {prior.kcal} kcal
-              </button>
+              <FinishDay previous now={now} kcal={prior.kcal} protein={prior.protein}
+                onClick={() => {
+                  const latest = dayView(fold(read()).live, yesterday, s.date);
+                  if (today() !== s.date || latest.state !== 'open' ||
+                    latest.kcal !== prior.kcal || latest.protein !== prior.protein) {
+                    replace(read());
+                    tick(time());
+                    return;
+                  }
+                  add('close', {}, yesterday);
+                }} />
             )}
             {paused ? (
               <button className="gold" onClick={() => add('resume')}>
@@ -417,7 +428,7 @@ export default function Dashboard() {
                   </p>
                 )}
                 <button className="gold" onClick={() => choose(null)}>
-                  {choice === 'offplan' ? 'Log it later' : 'Got it'}
+                  Got it
                 </button>
               </>
             ) : (
@@ -476,7 +487,7 @@ export default function Dashboard() {
         <Plan date={planDate} live={live} add={add} done={() => plan(false)} />
       )}
       {tab === 1 && (
-        <Journal
+        <Journal now={now}
           checked={checked}
           key={(initial?.id || '') + (initial?.date || s.date)}
           refresh={replace}

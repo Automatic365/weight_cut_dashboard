@@ -40,7 +40,9 @@ try {
     await click('Use MacroFactor');
     await page.getByText('225',{exact:true}).waitFor();
     await click('Review intake');
-    await click('Finish logging for today');
+    const finish = 'Matches MacroFactor: 225 kcal, 15 g protein. Finish day.';
+    assert(!(await page.getByRole('button',{name:finish}).getAttribute('class')).includes('gold'));
+    await click(finish);
     await page.getByText(/Imports paused/).waitFor();
     console.log(width,'px intake passed');
     await page.close();

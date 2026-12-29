@@ -85,7 +85,7 @@ export default function Health({ commit, checked, visible, live, date, target, r
     <small>{last ? 'Last checked ' + when(last) : 'No successful check yet'} · {auto ? 'Auto on' : 'Auto off'}</small>
     <details>
     <summary>MacroFactor · sync settings</summary>
-    <p>MacroFactor → Health Connect → Journal. Food logged for later appears after its scheduled time and the next refresh. Food days start at 4 AM Central. Weight uses the calendar date.</p>
+    <p>MacroFactor → Health Connect → Journal. Food logged for later may not appear until MacroFactor resends it. Food days start at 4 AM Central. Weight uses the calendar date.</p>
     <label><input type="checkbox" checked={auto} disabled={busy || !bridge} onChange={e=>{
       const on=e.target.checked;
       localStorage.setItem('road40:auto',on?'yes':'no');

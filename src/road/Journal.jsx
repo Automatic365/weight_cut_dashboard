@@ -1,3 +1,4 @@
+import FinishDay from './FinishDay';
 import Intake from './Intake';
 import { useState } from 'react';
 import { changes, read } from './ledger.mjs';
@@ -31,7 +32,7 @@ function imported(r) {
   }
   return patch;
 }
-export default function Journal({ checked, live, today, initial, commit, exit, refresh }) {
+export default function Journal({ now, checked, live, today, initial, commit, exit, refresh }) {
   const [date, setDate] = useState(initial?.date && initial.date <= today ? initial.date : today);
   const [base, reset] = useState(() => values(live, date));
   const [edit, set] = useState(() => imported(initial));
@@ -82,6 +83,10 @@ export default function Journal({ checked, live, today, initial, commit, exit, r
       }
       for (const k of Object.keys(labels)) if (patch[k] != null) patch[k] = Number(patch[k]);
       if (action === 'close') {
+        if (['kcal', 'protein'].some(k => !(k in patch) && latest[k] !== data[k])) {
+          refresh(events);
+          throw Error('Totals changed. Review the latest numbers before finishing.');
+        }
         if (('kcal' in patch ? patch.kcal : latest.kcal) == null)
           throw Error('Enter calories before closing.');
         patch.closed = true;
@@ -293,7 +298,7 @@ export default function Journal({ checked, live, today, initial, commit, exit, r
             Reopen day
           </button>
         ) : (
-          <button className="gold" value="close">{date === today ? 'Finish logging for today' : 'Finish logging for this day'}</button>
+          <FinishDay now={now} previous={date !== today} kcal={data.kcal} protein={data.protein}/>
         )}
       </fieldset>
 
